@@ -8,11 +8,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Mono:wght@400;600&display=swap">
 <style>
-/* Layout: câmera em tela cheia; HUD de filmadora no topo, painel de controle no rodapé */
+/* Layout: câmera em tela cheia; HUD de filmadora no topo, painel no rodapé (retrato) ou na lateral (paisagem); VR divide a tela em dois olhos */
 :root{
   --bg:#05070a; --fg:#dfe8e4; --dim:#7d8a86; --ecto:#9fe8d0; --rec:#ff3b3b; --panel:rgba(6,10,12,.62);
   --f-display:"Special Elite","Courier New",monospace;
   --f-hud:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --side:min(320px,44vw);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -52,21 +53,26 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:
 #msg{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-family:var(--f-display);font-size:20px;color:var(--ecto);
   text-shadow:0 0 12px rgba(159,232,208,.8);opacity:0;transition:opacity .6s;white-space:nowrap;pointer-events:none}
 #msg.show{opacity:1}
-#hint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);text-align:center;font-size:12px;color:var(--dim);
+#hint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 250px);text-align:center;font-size:12px;color:var(--dim);
   text-shadow:0 0 6px #000;transition:opacity .8s;pointer-events:none;padding-inline:16px}
 
 /* Painel */
 #panel{position:absolute;left:0;right:0;bottom:0;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px);padding-top:12px;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
-  background:linear-gradient(to top,rgba(0,0,0,.85),rgba(0,0,0,0));display:flex;flex-direction:column;gap:12px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  background:linear-gradient(to top,rgba(0,0,0,.88),rgba(0,0,0,0));display:flex;flex-direction:column;gap:11px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .modes{display:flex;gap:6px;background:var(--panel);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:4px}
 .modes button{font:600 11px var(--f-hud);letter-spacing:.08em;color:var(--dim);background:none;border:0;border-radius:999px;padding:7px 11px;cursor:pointer}
 .modes button[aria-pressed="true"]{background:rgba(159,232,208,.18);color:var(--ecto)}
+.cast{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-inline:-4px;padding:2px 4px}
+.cast::-webkit-scrollbar{display:none}
+.cast button{flex:none;font:600 11px var(--f-hud);letter-spacing:.04em;color:var(--dim);background:var(--panel);
+  border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:7px 10px;cursor:pointer;white-space:nowrap}
+.cast button[aria-pressed="true"]{color:var(--fg);border-color:rgba(159,232,208,.55);background:rgba(159,232,208,.12)}
 .slider{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--dim);flex:1;min-width:0}
 .slider input{flex:1;min-width:0;accent-color:var(--ecto)}
 .ibtn{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:var(--panel);color:var(--fg);
-  display:grid;place-items:center;cursor:pointer;flex:none}
+  display:grid;place-items:center;cursor:pointer;flex:none;font:600 12px var(--f-hud);letter-spacing:.04em}
 .ibtn svg{width:20px;height:20px}
 .ibtn[aria-pressed="false"]{color:var(--dim)}
 #shot{width:68px;height:68px;border-radius:50%;border:3px solid var(--fg);background:rgba(255,255,255,.08);cursor:pointer;position:relative;flex:none}
@@ -74,14 +80,37 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:
 #shot:active::after{transform:scale(.85)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-offset:2px}
 
+/* Paisagem: painel vira coluna lateral */
+@media (orientation:landscape) and (max-height:560px){
+  #panel{left:auto;top:0;width:var(--side);justify-content:center;gap:9px;
+    padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px);padding-left:16px;
+    background:linear-gradient(to left,rgba(0,0,0,.85),rgba(0,0,0,0))}
+  #top{right:var(--side)}
+  #msg{left:calc((100% - var(--side)) / 2);top:30%}
+  #hint{right:var(--side);bottom:calc(env(safe-area-inset-bottom,0px) + 18px)}
+  #shot{width:58px;height:58px}
+  .ibtn{width:40px;height:40px}
+}
+
+/* VR: o canvas desenha os dois olhos; a interface some */
+#stage.vr #cam{opacity:0}
+#stage.vr #fx{transform:none}
+#stage.vr .hud,#stage.vr #panel,#stage.vr #msg,#stage.vr #hint,#stage.vr #vignette{display:none}
+#vrhint,#rotate{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;
+  font-family:var(--f-display);font-size:20px;color:var(--ecto);text-shadow:0 0 10px #000;pointer-events:none}
+#vrhint{transition:opacity .8s}
+#rotate{display:none;background:rgba(0,0,0,.85);flex-direction:column;gap:10px}
+#rotate small{font-family:var(--f-hud);font-size:12px;color:var(--dim)}
+@media (orientation:portrait){ #stage.vr #rotate{display:flex} }
+
 /* Tela inicial */
-#intro{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:center;gap:22px;
-  padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));
+#intro{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:center;gap:22px;overflow-y:auto;
+  padding:calc(env(safe-area-inset-top,0px) + 24px) max(24px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(24px,env(safe-area-inset-left,0px));
   background:radial-gradient(ellipse at 50% 35%,#13201d 0%,#05070a 70%)}
 #intro h1{font-family:var(--f-display);font-weight:400;font-size:clamp(38px,11vw,64px);line-height:1;margin:0;color:var(--ecto);
   text-shadow:0 0 18px rgba(159,232,208,.45);text-wrap:balance}
 #intro p{margin:0;max-width:34ch;line-height:1.6;color:var(--fg);font-size:14px}
-#intro ol{margin:0;padding-left:20px;max-width:36ch;line-height:1.7;color:var(--dim);font-size:13px}
+#intro ol{margin:0;padding-left:20px;max-width:38ch;line-height:1.7;color:var(--dim);font-size:13px}
 #go{align-self:flex-start;font:600 14px var(--f-hud);letter-spacing:.12em;color:#04110d;background:var(--ecto);border:0;border-radius:6px;
   padding:15px 26px;cursor:pointer;box-shadow:0 0 24px rgba(159,232,208,.35)}
 #err{color:#ff9a8a;font-size:13px;max-width:38ch;line-height:1.5}
@@ -119,6 +148,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
   </div>
   <div id="msg"></div>
   <div id="hint">Aponte para cantos escuros, embaixo da cama ou um quarto apagado.</div>
+  <div id="vrhint" hidden>Encaixe o celular no óculos VR.<br>Toque duas vezes na tela para sair.</div>
+  <div id="rotate">Gire o celular para paisagem<small>Toque duas vezes para sair do VR</small></div>
 
   <div id="panel">
     <div class="row">
@@ -127,9 +158,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
         <button data-mode="night" aria-pressed="false">NOTURNA</button>
         <button data-mode="vhs" aria-pressed="false">VHS</button>
       </div>
-      <button class="ibtn" id="sound" aria-pressed="true" aria-label="Som">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path id="wave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
-      </button>
+    </div>
+    <div class="cast" role="group" aria-label="Entidades que podem aparecer">
+      <button data-type="espectro" aria-pressed="true">Espectro</button>
+      <button data-type="vulto" aria-pressed="true">Vulto</button>
+      <button data-type="menina" aria-pressed="true">Menina do Poço</button>
+      <button data-type="freira" aria-pressed="true">Freira</button>
+      <button data-type="boneca" aria-pressed="true">Boneca</button>
+      <button data-type="palhaco" aria-pressed="true">Palhaço</button>
     </div>
     <div class="row">
       <label class="slider" for="sens">SENSIBILIDADE
@@ -140,9 +176,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
       <button class="ibtn" id="flip" aria-label="Trocar câmera">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2"/><path d="M14 9v2h2M10 17v-2H8"/></svg>
       </button>
+      <button class="ibtn" id="vrbtn" aria-label="Modo óculos VR">VR</button>
       <button id="shot" aria-label="Tirar foto"></button>
       <button class="ibtn" id="summon" aria-label="Invocar entidade">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V10a6 6 0 0 1 12 0v11l-2-2-2 2-2-2-2 2-2-2z"/><circle cx="10" cy="10" r="1" fill="currentColor"/><circle cx="14" cy="10" r="1" fill="currentColor"/></svg>
+      </button>
+      <button class="ibtn" id="sound" aria-pressed="true" aria-label="Som">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path id="wave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
       </button>
     </div>
   </div>
@@ -155,7 +195,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
   <ol>
     <li>Permita o uso da câmera.</li>
     <li>Apague as luzes ou aponte para um canto escuro.</li>
-    <li>Ilumine o fantasma com a lanterna e ele some.</li>
+    <li>Ilumine a entidade com a lanterna e ela some.</li>
+    <li>Tem óculos VR de celular? Toque em <b>VR</b> e gire o aparelho.</li>
   </ol>
   <button id="go">ABRIR CÂMERA</button>
   <div id="err" hidden></div>
@@ -177,33 +218,50 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
 const $ = s => document.querySelector(s);
 const stage = $('#stage'), video = $('#cam'), fx = $('#fx'), ctx = fx.getContext('2d');
 const an = document.createElement('canvas'), actx = an.getContext('2d', { willReadFrequently: true });
+const HAS_FILTER = 'filter' in ctx;
+const FILTERS = {
+  normal: 'none',
+  night: 'grayscale(1) brightness(1.9) contrast(1.35) sepia(1) hue-rotate(65deg) saturate(2.6)',
+  vhs: 'contrast(1.25) saturate(.55) brightness(1.05) sepia(.25)'
+};
 
-let W = 0, H = 0, dpr = 1;
+let W = 0, H = 0, VW = 0, VH = 0, dpr = 1, vr = false;
 let stream = null, facing = 'environment';
 let sens = 0.24, mode = 'normal', soundOn = true;
 const GW = 48; let GH = 36;
 let lum = new Float32Array(GW * GH), darkFrac = 0, analyzed = false;
 const ghosts = [], motes = [];
 const MAX_GHOSTS = 4;
-let startTime = 0, lastAnalyze = 0, lastT = 0, hintGone = false;
+let startTime = 0, lastAnalyze = 0, lastT = 0, hintGone = false, running = false;
+let msgText = '', msgUntil = 0;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pick = a => a[(Math.random() * a.length) | 0];
 
+/* Vista lógica: tela inteira, ou meia tela por olho no VR */
 function resize() {
+  const oVW = VW, oVH = VH;
   W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
+  VW = vr ? W / 2 : W; VH = H;
   fx.width = Math.round(W * dpr); fx.height = Math.round(H * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  GH = Math.max(12, Math.round(GW * H / W));
+  GH = Math.max(12, Math.round(GW * VH / VW));
   lum = new Float32Array(GW * GH);
+  analyzed = false;
+  if (oVW && oVH && (oVW !== VW || oVH !== VH)) {
+    const kx = VW / oVW, ky = VH / oVH, ks = Math.min(VW, VH) / Math.min(oVW, oVH);
+    for (const g of ghosts) { g.x *= kx; g.tx *= kx; g.y *= ky; g.ty *= ky; g.size *= ks; }
+    motes.length = 0;
+  }
 }
 addEventListener('resize', resize);
 
-/* Recorte "cover": mesma área que o <video> mostra na tela */
+/* Recorte "cover": mesma área que o vídeo ocupa na vista */
 function coverRect() {
   const vw = video.videoWidth, vh = video.videoHeight;
-  const s = Math.max(W / vw, H / vh);
-  const sw = W / s, sh = H / s;
+  const s = Math.max(VW / vw, VH / vh);
+  const sw = VW / s, sh = VH / s;
   return { sx: (vw - sw) / 2, sy: (vh - sh) / 2, sw, sh };
 }
 
@@ -224,93 +282,29 @@ function analyze() {
 }
 
 function lumAt(x, y) {
-  const cx = clamp(Math.floor(x / W * GW), 0, GW - 1);
-  const cy = clamp(Math.floor(y / H * GH), 0, GH - 1);
+  const cx = clamp(Math.floor(x / VW * GW), 0, GW - 1);
+  const cy = clamp(Math.floor(y / VH * GH), 0, GH - 1);
   return lum[cy * GW + cx];
 }
 
-/* Escolhe uma célula escura cercada de escuridão */
 function darkSpot(nearX, nearY, radius) {
   const cand = [];
   for (let y = 1; y < GH - 1; y++) for (let x = 1; x < GW - 1; x++) {
-    const px = (x + 0.5) / GW * W, py = (y + 0.5) / GH * H;
+    const px = (x + 0.5) / GW * VW, py = (y + 0.5) / GH * VH;
     if (radius && Math.hypot(px - nearX, py - nearY) > radius) continue;
     let n = 0;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (lum[(y + j) * GW + x + i] < sens) n++;
     if (n >= 7) cand.push([px, py]);
   }
-  return cand.length ? cand[(Math.random() * cand.length) | 0] : null;
+  return cand.length ? pick(cand) : null;
 }
 
-const NAMES = ['algo se aproxima…', 'você não está sozinho', 'presença detectada', 'está atrás de você?', 'temperatura caindo…'];
-function spawn(forced) {
-  if (ghosts.length >= MAX_GHOSTS) return;
-  let spot = darkSpot();
-  if (!spot && !forced) return;
-  if (!spot) spot = [rand(W * .2, W * .8), rand(H * .25, H * .65)];
-  const base = clamp(Math.min(W, H) / 400, 0.8, 2.2);
-  ghosts.push({
-    x: spot[0], y: spot[1], tx: spot[0], ty: spot[1],
-    size: rand(80, 170) * base,
-    type: Math.random() < 0.3 ? 'vulto' : 'espectro',
-    age: 0, life: rand(6, 13), alpha: 0, phase: rand(0, 6.28),
-    retarget: rand(1.5, 3.5), forced: !!forced
-  });
-  announce(NAMES[(Math.random() * NAMES.length) | 0]);
-  whisper();
-  if (navigator.vibrate) navigator.vibrate([40, 60, 90]);
-  const g = $('#grain'); g.classList.add('burst'); setTimeout(() => g.classList.remove('burst'), 350);
-}
-
-let msgTimer = 0;
-function announce(t) {
-  const m = $('#msg'); m.textContent = t; m.classList.add('show');
-  clearTimeout(msgTimer); msgTimer = setTimeout(() => m.classList.remove('show'), 2200);
-}
-
-function update(dt, t) {
-  if (analyzed && darkFrac > 0.03 && Math.random() < darkFrac * 0.55 * dt) spawn(false);
-
-  for (let i = ghosts.length - 1; i >= 0; i--) {
-    const g = ghosts[i];
-    g.age += dt;
-    g.retarget -= dt;
-    if (g.retarget <= 0) {
-      const s = darkSpot(g.x, g.y, g.size * 1.6);
-      if (s) { g.tx = s[0]; g.ty = s[1]; }
-      g.retarget = rand(2, 4.5);
-    }
-    const k = 1 - Math.pow(0.35, dt);
-    g.x += (g.tx - g.x) * k * 0.6;
-    g.y += (g.ty - g.y) * k * 0.6;
-
-    // Some quando a região fica clara (ex.: lanterna)
-    const l = lumAt(g.x, g.y);
-    const darkness = g.forced ? 1 : clamp((sens * 1.25 - l) / (sens * 1.25) * 1.8, 0, 1);
-    const env = Math.min(1, g.age / 1.4) * Math.min(1, (g.life - g.age) / 1.8);
-    const flicker = 0.82 + 0.18 * Math.sin(t * 13 + g.phase) * Math.sin(t * 3.1);
-    const target = clamp(darkness * env * flicker, 0, 1);
-    g.alpha += (target - g.alpha) * (1 - Math.pow(0.02, dt));
-
-    if (g.alpha > 0.25 && Math.random() < dt * 6) {
-      motes.push({ x: g.x + rand(-g.size * .3, g.size * .3), y: g.y + g.size * .35, vx: rand(-8, 8), vy: rand(-22, -6), life: rand(1, 2.2), age: 0, r: rand(1, 2.6), a: g.alpha, red: g.type === 'vulto' });
-    }
-    if (g.age > g.life) ghosts.splice(i, 1);
-  }
-  for (let i = motes.length - 1; i >= 0; i--) {
-    const m = motes[i]; m.age += dt; m.x += m.vx * dt; m.y += m.vy * dt;
-    if (m.age > m.life) motes.splice(i, 1);
-  }
-}
-
+/* ===== Entidades ===== */
 function drawEspectro(g, t) {
   const s = g.size, w = s * 0.42, h = s, headY = -h * 0.22;
-  ctx.save();
-  ctx.translate(g.x, g.y + Math.sin(t * 1.4 + g.phase) * s * 0.06);
+  ctx.translate(0, Math.sin(t * 1.4 + g.phase) * s * 0.06);
   ctx.rotate(Math.sin(t * 0.8 + g.phase) * 0.09);
-  ctx.globalAlpha = g.alpha;
   ctx.globalCompositeOperation = 'screen';
-
   ctx.beginPath();
   ctx.moveTo(-w, headY);
   ctx.arc(0, headY, w, Math.PI, 0);
@@ -323,7 +317,6 @@ function drawEspectro(g, t) {
   }
   ctx.bezierCurveTo(-w * 1.25, h * 0.3, -w * 1.05, h * 0.1, -w, headY);
   ctx.closePath();
-
   const gr = ctx.createLinearGradient(0, headY - w, 0, h * 0.55);
   gr.addColorStop(0, 'rgba(236,248,255,0.92)');
   gr.addColorStop(0.45, 'rgba(205,232,255,0.55)');
@@ -333,27 +326,20 @@ function drawEspectro(g, t) {
   ctx.shadowBlur = s * 0.4;
   ctx.fill();
   ctx.shadowBlur = 0;
-
-  // olhos e boca
   ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = g.alpha * 0.85;
+  ctx.globalAlpha *= 0.85;
   ctx.fillStyle = 'rgb(8,10,18)';
   const ey = headY - w * 0.05;
   ctx.beginPath(); ctx.ellipse(-w * 0.36, ey, w * 0.16, w * 0.26, 0.12, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.ellipse(w * 0.36, ey, w * 0.16, w * 0.26, -0.12, 0, Math.PI * 2); ctx.fill();
   const wail = 0.6 + 0.4 * Math.sin(t * 2.2 + g.phase);
   ctx.beginPath(); ctx.ellipse(0, headY + w * 0.55, w * 0.13, w * 0.22 * wail, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
 }
 
 function drawVulto(g, t) {
-  const s = g.size * 1.15;
-  ctx.save();
-  ctx.translate(g.x, g.y + Math.sin(t * 0.9 + g.phase) * s * 0.03);
-  const sway = Math.sin(t * 0.6 + g.phase) * 0.05;
-  ctx.rotate(sway);
-  ctx.globalAlpha = g.alpha;
-
+  const s = g.size;
+  ctx.translate(0, Math.sin(t * 0.9 + g.phase) * s * 0.03);
+  ctx.rotate(Math.sin(t * 0.6 + g.phase) * 0.05);
   const gr = ctx.createLinearGradient(0, -s * 0.5, 0, s * 0.6);
   gr.addColorStop(0, 'rgba(0,0,0,0.92)');
   gr.addColorStop(0.6, 'rgba(0,0,0,0.75)');
@@ -361,7 +347,6 @@ function drawVulto(g, t) {
   ctx.fillStyle = gr;
   ctx.shadowColor = 'rgba(0,0,0,0.9)';
   ctx.shadowBlur = s * 0.25;
-
   ctx.beginPath(); ctx.arc(0, -s * 0.36, s * 0.13, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath();
   ctx.moveTo(-s * 0.08, -s * 0.24);
@@ -372,31 +357,439 @@ function drawVulto(g, t) {
   ctx.quadraticCurveTo(s * 0.3, -s * 0.2, s * 0.08, -s * 0.24);
   ctx.closePath(); ctx.fill();
   ctx.shadowBlur = 0;
-
-  // olhos que brilham
   const blink = (Math.sin(t * 0.7 + g.phase * 3) > 0.97) ? 0.1 : 1;
+  glowEyes(s * 0.045, -s * 0.37, s * 0.022, s * 0.012 * blink, 'rgba(255,40,30,0.95)', 'rgba(255,30,20,1)', s * 0.08);
+}
+
+function glowEyes(dx, y, rx, ry, color, glow, blur) {
+  ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = 'rgba(255,40,30,0.95)';
-  ctx.shadowColor = 'rgba(255,30,20,1)';
-  ctx.shadowBlur = s * 0.08;
-  ctx.beginPath(); ctx.ellipse(-s * 0.045, -s * 0.37, s * 0.022, s * 0.012 * blink, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(s * 0.045, -s * 0.37, s * 0.022, s * 0.012 * blink, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = color; ctx.shadowColor = glow; ctx.shadowBlur = blur;
+  ctx.beginPath(); ctx.ellipse(-dx, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(dx, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
-function draw(t) {
-  ctx.clearRect(0, 0, W, H);
+/* Menina do poço: vestido branco, cabelo cobrindo o rosto, movimento travado */
+function drawMenina(g, t) {
+  const s = g.size, headY = -s * 0.36, hr = s * 0.075;
+  ctx.globalCompositeOperation = 'source-over';
+  const gr = ctx.createLinearGradient(0, -s * 0.28, 0, s * 0.5);
+  gr.addColorStop(0, 'rgba(232,232,222,0.95)');
+  gr.addColorStop(0.7, 'rgba(195,202,192,0.75)');
+  gr.addColorStop(1, 'rgba(190,195,185,0)');
+  ctx.fillStyle = gr;
+  ctx.shadowColor = 'rgba(200,230,255,0.6)'; ctx.shadowBlur = s * 0.08;
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.09, -s * 0.29); ctx.lineTo(s * 0.09, -s * 0.29); ctx.lineTo(s * 0.17, s * 0.48);
+  for (let k = 0; k <= 10; k++) {
+    ctx.lineTo(s * 0.17 - k / 10 * s * 0.34, s * 0.48 + (k % 2 ? -1 : 1) * s * 0.025 + Math.sin(t * 3 + k) * s * 0.008);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  // manchas de lama no vestido
+  ctx.fillStyle = 'rgba(60,70,55,0.35)';
+  for (let k = 0; k < 5; k++) {
+    ctx.beginPath(); ctx.ellipse(Math.sin(k * 7.1) * s * 0.1, s * (0.05 + k * 0.08), s * 0.03, s * 0.018, k, 0, Math.PI * 2); ctx.fill();
+  }
+  // braços pendurados
+  ctx.strokeStyle = 'rgba(212,212,202,0.92)'; ctx.lineWidth = s * 0.022; ctx.lineCap = 'round';
+  const sw = Math.sin(t * 1.7 + g.phase) * s * 0.01;
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.09, -s * 0.26); ctx.lineTo(-s * 0.13 + sw, s * 0.1);
+  ctx.moveTo(s * 0.09, -s * 0.26); ctx.lineTo(s * 0.13 - sw, s * 0.1);
+  ctx.stroke();
+  // dedos
+  ctx.lineWidth = s * 0.006;
+  for (const side of [-1, 1]) for (let f = -1; f <= 1; f++) {
+    const hx = side * (s * 0.13) - side * sw, hy = s * 0.1;
+    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + f * s * 0.008, hy + s * 0.035); ctx.stroke();
+  }
+  // cabeça
+  ctx.fillStyle = 'rgba(200,200,195,0.9)';
+  ctx.beginPath(); ctx.arc(0, headY, hr, 0, Math.PI * 2); ctx.fill();
+  // cabelo
+  ctx.strokeStyle = 'rgba(6,6,10,0.95)'; ctx.lineWidth = s * 0.011;
+  for (let i = 0; i < 46; i++) {
+    const a = Math.PI + (i / 45) * Math.PI;
+    const x0 = Math.cos(a) * hr * 1.05, y0 = headY + Math.sin(a) * hr * 1.05;
+    const len = s * (0.24 + ((i * 37) % 11) / 11 * 0.2);
+    ctx.beginPath(); ctx.moveTo(x0, y0);
+    ctx.bezierCurveTo(x0 * 1.3, headY + hr, x0 * 1.15 + Math.sin(t * 1.2 + i) * s * 0.01, y0 + len * 0.6,
+      x0 * 1.05 + Math.sin(t * 1.5 + i * 0.7) * s * 0.015, y0 + len);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(5,5,8,0.92)';
+  ctx.beginPath(); ctx.ellipse(0, headY + hr * 0.6, hr * 1.05, hr * 1.9, 0, 0, Math.PI * 2); ctx.fill();
+  // um olho espiando entre os fios
+  if (Math.sin(t * 0.9 + g.phase) > 0.72) {
+    ctx.fillStyle = 'rgba(235,235,230,0.95)';
+    ctx.beginPath(); ctx.ellipse(hr * 0.3, headY + hr * 0.15, hr * 0.3, hr * 0.17, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.arc(hr * 0.3, headY + hr * 0.15, hr * 0.1, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+/* Freira: hábito preto, rosto pálido, olhos amarelos, boca que grita */
+function drawFreira(g, t) {
+  const s = g.size, fy = -s * 0.33;
+  ctx.translate(0, Math.sin(t * 0.8 + g.phase) * s * 0.015);
+  ctx.globalCompositeOperation = 'source-over';
+  const gr = ctx.createLinearGradient(0, -s * 0.5, 0, s * 0.5);
+  gr.addColorStop(0, 'rgba(10,10,14,0.96)');
+  gr.addColorStop(0.7, 'rgba(10,10,14,0.8)');
+  gr.addColorStop(1, 'rgba(10,10,14,0)');
+  ctx.fillStyle = gr;
+  ctx.beginPath();
+  ctx.moveTo(0, -s * 0.5);
+  ctx.bezierCurveTo(s * 0.2, -s * 0.5, s * 0.21, -s * 0.3, s * 0.18, -s * 0.2);
+  ctx.lineTo(s * 0.3, s * 0.5); ctx.lineTo(-s * 0.3, s * 0.5); ctx.lineTo(-s * 0.18, -s * 0.2);
+  ctx.bezierCurveTo(-s * 0.21, -s * 0.3, -s * 0.2, -s * 0.5, 0, -s * 0.5);
+  ctx.fill();
+  // touca branca
+  ctx.fillStyle = 'rgba(228,228,222,0.93)';
+  ctx.shadowColor = 'rgba(220,230,255,0.5)'; ctx.shadowBlur = s * 0.05;
+  ctx.beginPath(); ctx.ellipse(0, fy, s * 0.11, s * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  // rosto
+  const fg = ctx.createRadialGradient(0, fy - s * 0.02, s * 0.01, 0, fy, s * 0.11);
+  fg.addColorStop(0, 'rgb(208,206,200)'); fg.addColorStop(1, 'rgb(140,138,135)');
+  ctx.fillStyle = fg;
+  ctx.beginPath(); ctx.ellipse(0, fy + s * 0.01, s * 0.08, s * 0.11, 0, 0, Math.PI * 2); ctx.fill();
+  // olheiras e órbitas
+  ctx.fillStyle = 'rgba(18,10,14,0.95)';
+  ctx.beginPath(); ctx.ellipse(-s * 0.033, fy - s * 0.02, s * 0.024, s * 0.03, 0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(s * 0.033, fy - s * 0.02, s * 0.024, s * 0.03, -0.2, 0, Math.PI * 2); ctx.fill();
+  glowEyes(s * 0.033, fy - s * 0.018, s * 0.008, s * 0.008, 'rgba(255,214,70,1)', 'rgba(255,190,40,1)', s * 0.04);
+  // boca
+  const open = 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(t * 1.3 + g.phase)), 3);
+  ctx.fillStyle = 'rgba(12,6,8,0.97)';
+  ctx.beginPath(); ctx.ellipse(0, fy + s * 0.058, s * 0.028, s * 0.008 + s * 0.03 * open, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(220,215,190,0.9)';
+  for (let k = -2; k <= 2; k++) {
+    const x = k * s * 0.01, y = fy + s * 0.058 - (s * 0.008 + s * 0.03 * open) * 0.85;
+    ctx.beginPath(); ctx.moveTo(x - s * 0.004, y); ctx.lineTo(x + s * 0.004, y); ctx.lineTo(x, y + s * 0.012); ctx.fill();
+  }
+  // veias
+  ctx.strokeStyle = 'rgba(70,60,70,0.5)'; ctx.lineWidth = Math.max(0.6, s * 0.002);
+  ctx.beginPath(); ctx.moveTo(-s * 0.05, fy + s * 0.03); ctx.lineTo(-s * 0.035, fy + s * 0.07); ctx.lineTo(-s * 0.045, fy + s * 0.09);
+  ctx.moveTo(s * 0.055, fy + s * 0.02); ctx.lineTo(s * 0.04, fy + s * 0.06); ctx.stroke();
+}
+
+/* Boneca de porcelana: cabeça que inclina e dá estalos, olhos de vidro */
+function drawBoneca(g, t) {
+  const s = g.size;
+  ctx.globalCompositeOperation = 'source-over';
+  // vestido
+  const dg = ctx.createLinearGradient(0, -s * 0.08, 0, s * 0.4);
+  dg.addColorStop(0, 'rgba(236,228,212,0.95)'); dg.addColorStop(0.75, 'rgba(210,198,180,0.85)'); dg.addColorStop(1, 'rgba(200,190,170,0.1)');
+  ctx.fillStyle = dg;
+  ctx.beginPath(); ctx.moveTo(-s * 0.09, -s * 0.08); ctx.lineTo(s * 0.09, -s * 0.08); ctx.lineTo(s * 0.22, s * 0.36); ctx.lineTo(-s * 0.22, s * 0.36); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(245,240,230,0.9)';
+  for (let k = 0; k < 9; k++) { ctx.beginPath(); ctx.arc(-s * 0.2 + k * s * 0.05, s * 0.36, s * 0.026, 0, Math.PI); ctx.fill(); }
+  ctx.fillStyle = 'rgba(150,40,50,0.8)';
+  ctx.beginPath(); ctx.moveTo(-s * 0.04, -s * 0.07); ctx.lineTo(0, -s * 0.03); ctx.lineTo(s * 0.04, -s * 0.07); ctx.lineTo(0, -s * 0.05); ctx.closePath(); ctx.fill();
+  // cabeça com inclinação
+  const tilt = Math.sin(t * 0.5 + g.phase) * 0.22 + (g.snap || 0);
+  ctx.save();
+  ctx.translate(0, -s * 0.09); ctx.rotate(tilt);
+  const hy = -s * 0.15, hr = s * 0.15;
+  ctx.fillStyle = 'rgb(62,36,22)';
+  for (const side of [-1, 1]) for (let k = 0; k < 6; k++) {
+    ctx.beginPath(); ctx.ellipse(side * hr * 0.88, hy + hr * 0.25 + k * s * 0.045, s * 0.032, s * 0.027, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const fg = ctx.createRadialGradient(-hr * 0.3, hy - hr * 0.3, hr * 0.1, 0, hy, hr);
+  fg.addColorStop(0, 'rgb(250,240,230)'); fg.addColorStop(1, 'rgb(205,186,176)');
+  ctx.fillStyle = fg; ctx.shadowColor = 'rgba(255,240,230,0.4)'; ctx.shadowBlur = s * 0.05;
+  ctx.beginPath(); ctx.arc(0, hy, hr, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgb(62,36,22)';
+  ctx.beginPath(); ctx.ellipse(0, hy - hr * 0.32, hr * 1.04, hr * 0.72, 0, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(30,15,10,0.8)'; ctx.lineWidth = Math.max(1, s * 0.004);
+  ctx.beginPath(); ctx.moveTo(0, hy - hr * 1.02); ctx.lineTo(0, hy - hr * 0.35); ctx.stroke();
+  // bochechas
+  for (const side of [-1, 1]) {
+    const cg = ctx.createRadialGradient(side * hr * 0.55, hy + hr * 0.32, 0, side * hr * 0.55, hy + hr * 0.32, hr * 0.25);
+    cg.addColorStop(0, 'rgba(235,110,120,0.55)'); cg.addColorStop(1, 'rgba(235,110,120,0)');
+    ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(side * hr * 0.55, hy + hr * 0.32, hr * 0.25, 0, Math.PI * 2); ctx.fill();
+  }
+  // olhos de vidro
+  const look = Math.sin(t * 0.4 + g.phase) * hr * 0.06;
+  for (const side of [-1, 1]) {
+    const ex = side * hr * 0.38, ey = hy + hr * 0.02;
+    ctx.fillStyle = 'rgb(240,240,236)';
+    ctx.beginPath(); ctx.ellipse(ex, ey, hr * 0.22, hr * 0.19, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgb(60,110,170)';
+    ctx.beginPath(); ctx.arc(ex + look, ey, hr * 0.13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#05060a';
+    ctx.beginPath(); ctx.arc(ex + look, ey, hr * 0.065, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.beginPath(); ctx.arc(ex + look - hr * 0.04, ey - hr * 0.05, hr * 0.03, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(20,10,10,0.9)'; ctx.lineWidth = Math.max(1, s * 0.004);
+    for (let k = -2; k <= 2; k++) {
+      ctx.beginPath(); ctx.moveTo(ex + k * hr * 0.08, ey - hr * 0.18); ctx.lineTo(ex + k * hr * 0.1, ey - hr * 0.27); ctx.stroke();
+    }
+  }
+  ctx.fillStyle = 'rgba(180,30,45,0.9)';
+  ctx.beginPath(); ctx.ellipse(0, hy + hr * 0.52, hr * 0.12, hr * 0.06, 0, 0, Math.PI * 2); ctx.fill();
+  // rachadura
+  ctx.strokeStyle = 'rgba(40,30,30,0.85)'; ctx.lineWidth = Math.max(1, s * 0.004);
+  ctx.beginPath();
+  ctx.moveTo(hr * 0.15, hy - hr * 0.9); ctx.lineTo(hr * 0.28, hy - hr * 0.55); ctx.lineTo(hr * 0.18, hy - hr * 0.35);
+  ctx.lineTo(hr * 0.35, hy - hr * 0.1); ctx.lineTo(hr * 0.3, hy + hr * 0.12);
+  ctx.moveTo(hr * 0.28, hy - hr * 0.55); ctx.lineTo(hr * 0.45, hy - hr * 0.5);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* Palhaço com balão vermelho */
+function drawPalhaco(g, t) {
+  const s = g.size, hy = -s * 0.3, hr = s * 0.12;
+  ctx.globalCompositeOperation = 'source-over';
+  // balão
+  const bx = s * 0.34 + Math.sin(t * 0.8 + g.phase) * s * 0.03, by = -s * 0.56 + Math.sin(t * 1.1 + g.phase) * s * 0.02;
+  ctx.strokeStyle = 'rgba(230,230,230,0.7)'; ctx.lineWidth = Math.max(1, s * 0.004);
+  ctx.beginPath(); ctx.moveTo(s * 0.21, s * 0.04); ctx.quadraticCurveTo(s * 0.36, -s * 0.2, bx, by + s * 0.115); ctx.stroke();
+  const bg = ctx.createRadialGradient(bx - s * 0.03, by - s * 0.04, s * 0.01, bx, by, s * 0.12);
+  bg.addColorStop(0, 'rgb(255,95,85)'); bg.addColorStop(1, 'rgb(140,0,12)');
+  ctx.fillStyle = bg; ctx.shadowColor = 'rgba(255,40,40,0.6)'; ctx.shadowBlur = s * 0.06;
+  ctx.beginPath(); ctx.ellipse(bx, by, s * 0.085, s * 0.11, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.beginPath(); ctx.moveTo(bx - s * 0.012, by + s * 0.118); ctx.lineTo(bx + s * 0.012, by + s * 0.118); ctx.lineTo(bx, by + s * 0.105); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.beginPath(); ctx.ellipse(bx - s * 0.03, by - s * 0.045, s * 0.014, s * 0.026, -0.4, 0, Math.PI * 2); ctx.fill();
+  // corpo
+  const cg = ctx.createLinearGradient(0, -s * 0.2, 0, s * 0.5);
+  cg.addColorStop(0, 'rgba(175,175,188,0.9)'); cg.addColorStop(0.7, 'rgba(120,120,135,0.6)'); cg.addColorStop(1, 'rgba(110,110,125,0)');
+  ctx.fillStyle = cg;
+  ctx.beginPath(); ctx.moveTo(-s * 0.12, -s * 0.18); ctx.lineTo(-s * 0.26, s * 0.5); ctx.lineTo(s * 0.26, s * 0.5); ctx.lineTo(s * 0.12, -s * 0.18); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(175,175,188,0.9)'; ctx.lineWidth = s * 0.04; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(s * 0.13, -s * 0.13); ctx.lineTo(s * 0.21, s * 0.04); ctx.stroke();
+  ctx.fillStyle = 'rgba(230,80,40,0.9)';
+  for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(0, -s * 0.08 + k * s * 0.09, s * 0.017, 0, Math.PI * 2); ctx.fill(); }
+  // gola de babados
+  ctx.fillStyle = 'rgba(238,236,230,0.95)';
+  for (let k = 0; k < 14; k++) {
+    const a = (k / 14) * Math.PI * 2;
+    ctx.beginPath(); ctx.arc(Math.cos(a) * s * 0.15, -s * 0.18 + Math.sin(a) * s * 0.035, s * 0.032, 0, Math.PI * 2); ctx.fill();
+  }
+  // cabelo
+  ctx.fillStyle = 'rgba(70,150,80,0.95)';
+  for (const side of [-1, 1]) for (let k = 0; k < 3; k++) {
+    ctx.beginPath(); ctx.arc(side * hr * (0.95 + k * 0.18), hy - hr * (0.35 - k * 0.3), hr * 0.38, 0, Math.PI * 2); ctx.fill();
+  }
+  // rosto
+  ctx.fillStyle = 'rgb(240,238,232)'; ctx.shadowColor = 'rgba(255,255,255,0.4)'; ctx.shadowBlur = s * 0.05;
+  ctx.beginPath(); ctx.ellipse(0, hy, hr * 0.9, hr * 1.08, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  // maquiagem
+  ctx.fillStyle = 'rgba(25,25,40,0.9)';
+  for (const side of [-1, 1]) {
+    const ex = side * hr * 0.35, ey = hy - hr * 0.2;
+    ctx.beginPath(); ctx.moveTo(ex, ey - hr * 0.45); ctx.lineTo(ex + hr * 0.24, ey); ctx.lineTo(ex, ey + hr * 0.45); ctx.lineTo(ex - hr * 0.24, ey); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(60,110,220,0.9)';
+  ctx.beginPath(); ctx.moveTo(hr * 0.35, hy + hr * 0.3); ctx.quadraticCurveTo(hr * 0.45, hy + hr * 0.45, hr * 0.35, hy + hr * 0.5); ctx.quadraticCurveTo(hr * 0.25, hy + hr * 0.45, hr * 0.35, hy + hr * 0.3); ctx.fill();
+  ctx.fillStyle = 'rgba(20,30,60,0.75)';
+  for (const side of [-1, 1]) {
+    ctx.beginPath(); ctx.ellipse(side * hr * 0.35, hy - hr * 0.2, hr * 0.2, hr * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  glowEyes(hr * 0.35, hy - hr * 0.2, hr * 0.07, hr * 0.07, 'rgba(255,230,120,1)', 'rgba(255,200,60,1)', s * 0.03);
+  // sorriso
+  const grin = 0.8 + 0.2 * Math.sin(t * 1.8 + g.phase);
+  ctx.fillStyle = 'rgba(25,5,8,0.95)';
+  ctx.beginPath();
+  ctx.moveTo(-hr * 0.6, hy + hr * 0.38);
+  ctx.quadraticCurveTo(0, hy + hr * (0.38 + 0.6 * grin), hr * 0.6, hy + hr * 0.38);
+  ctx.quadraticCurveTo(0, hy + hr * 0.55, -hr * 0.6, hy + hr * 0.38);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(200,20,35,0.95)'; ctx.lineWidth = hr * 0.1;
+  ctx.beginPath();
+  ctx.moveTo(-hr * 0.75, hy + hr * 0.25);
+  ctx.quadraticCurveTo(0, hy + hr * (0.45 + 0.65 * grin), hr * 0.75, hy + hr * 0.25);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(235,228,200,0.95)';
+  for (let k = -3; k <= 3; k++) {
+    const x = k * hr * 0.14, y = hy + hr * 0.42;
+    ctx.beginPath(); ctx.moveTo(x - hr * 0.05, y); ctx.lineTo(x + hr * 0.05, y); ctx.lineTo(x, y + hr * 0.13); ctx.fill();
+  }
+  // nariz
+  const ng = ctx.createRadialGradient(-hr * 0.05, hy + hr * 0.08, 0, 0, hy + hr * 0.12, hr * 0.18);
+  ng.addColorStop(0, 'rgb(255,90,80)'); ng.addColorStop(1, 'rgb(170,0,15)');
+  ctx.fillStyle = ng;
+  ctx.beginPath(); ctx.arc(0, hy + hr * 0.12, hr * 0.17, 0, Math.PI * 2); ctx.fill();
+}
+
+const TYPES = {
+  espectro: { draw: drawEspectro, size: [80, 170], aura: true, msgs: ['algo se aproxima…', 'temperatura caindo…'] },
+  vulto: { draw: drawVulto, size: [95, 190], aura: false, msgs: ['está atrás de você?', 'presença detectada'] },
+  menina: { draw: drawMenina, size: [170, 250], aura: true, msgs: ['ela saiu do poço…', 'não olhe nos olhos dela'] },
+  freira: { draw: drawFreira, size: [180, 260], aura: true, msgs: ['reze enquanto pode…', 'o convento nunca fechou'] },
+  boneca: { draw: drawBoneca, size: [110, 160], aura: true, msgs: ['quer brincar comigo?', 'ela mexeu a cabeça…'] },
+  palhaco: { draw: drawPalhaco, size: [150, 210], aura: true, msgs: ['quer um balão?', 'ouviu uma risada?'] }
+};
+const enabled = new Set(Object.keys(TYPES));
+
+function spawn(forced) {
+  if (ghosts.length >= MAX_GHOSTS || !enabled.size) return;
+  let spot = darkSpot();
+  if (!spot && !forced) return;
+  if (!spot) spot = [rand(VW * .25, VW * .75), rand(VH * .35, VH * .65)];
+  const type = pick([...enabled]);
+  const T = TYPES[type];
+  const base = clamp(Math.min(VW, VH) / 400, 0.7, 2.2);
+  ghosts.push({
+    type, x: spot[0], y: spot[1], tx: spot[0], ty: spot[1],
+    size: rand(T.size[0], T.size[1]) * base,
+    age: 0, life: rand(7, 14), alpha: 0, phase: rand(0, 6.28),
+    retarget: rand(1.5, 3.5), forced: !!forced, depth: rand(0.3, 1),
+    jx: 0, jt: 0, snap: 0
+  });
+  announce(pick(T.msgs));
+  whisper();
+  if (navigator.vibrate) navigator.vibrate([40, 60, 90]);
+  const g = $('#grain'); g.classList.add('burst'); setTimeout(() => g.classList.remove('burst'), 350);
+}
+
+let msgTimer = 0;
+function announce(t) {
+  msgText = t; msgUntil = performance.now() + 2400;
+  const m = $('#msg'); m.textContent = t; m.classList.add('show');
+  clearTimeout(msgTimer); msgTimer = setTimeout(() => m.classList.remove('show'), 2200);
+}
+
+function update(dt, t) {
+  if (analyzed && darkFrac > 0.03 && Math.random() < darkFrac * 0.55 * dt) spawn(false);
+
+  for (let i = ghosts.length - 1; i >= 0; i--) {
+    const g = ghosts[i];
+    g.age += dt;
+    g.retarget -= dt;
+    if (g.retarget <= 0) {
+      const s = darkSpot(g.x, g.y, g.size * 1.4);
+      if (s) { g.tx = s[0]; g.ty = s[1]; }
+      g.retarget = rand(2, 4.5);
+    }
+    const k = 1 - Math.pow(0.35, dt);
+    if (g.type === 'menina') {
+      // anda aos trancos, como um vídeo com quadros faltando
+      g.jt -= dt;
+      if (g.jt <= 0) {
+        g.x += (g.tx - g.x) * 0.25; g.y += (g.ty - g.y) * 0.25;
+        g.jx = Math.random() < 0.35 ? rand(-1, 1) * g.size * 0.05 : 0;
+        g.jt = rand(0.08, 0.7);
+      }
+    } else {
+      g.x += (g.tx - g.x) * k * 0.6;
+      g.y += (g.ty - g.y) * k * 0.6;
+    }
+    if (g.type === 'boneca') {
+      if (Math.random() < dt * 0.25) g.snap = rand(-0.6, 0.6);
+      g.snap *= Math.pow(0.4, dt);
+    }
+
+    const l = analyzed ? lumAt(g.x, g.y) : 0;
+    const darkness = g.forced ? 1 : clamp((sens * 1.25 - l) / (sens * 1.25) * 1.8, 0, 1);
+    const env = Math.min(1, g.age / 1.4) * Math.min(1, (g.life - g.age) / 1.8);
+    const flicker = 0.84 + 0.16 * Math.sin(t * 13 + g.phase) * Math.sin(t * 3.1);
+    const target = clamp(darkness * env * flicker, 0, 1);
+    g.alpha += (target - g.alpha) * (1 - Math.pow(0.02, dt));
+
+    if (g.alpha > 0.25 && Math.random() < dt * 5) {
+      motes.push({ x: g.x + rand(-g.size * .25, g.size * .25), y: g.y + g.size * .35, vx: rand(-8, 8), vy: rand(-22, -6),
+        life: rand(1, 2.2), age: 0, r: rand(1, 2.6), a: g.alpha, red: g.type === 'vulto' || g.type === 'palhaco', depth: g.depth });
+    }
+    if (g.age > g.life) ghosts.splice(i, 1);
+  }
+  for (let i = motes.length - 1; i >= 0; i--) {
+    const m = motes[i]; m.age += dt; m.x += m.vx * dt; m.y += m.vy * dt;
+    if (m.age > m.life) motes.splice(i, 1);
+  }
+}
+
+/* Desenha a cena numa vista; sign = deslocamento estéreo (+1 olho esquerdo, -1 direito, 0 sem VR) */
+function drawScene(t, sign) {
+  const par = VW * 0.018;
   for (const m of motes) {
     const a = m.a * (1 - m.age / m.life) * 0.7;
+    ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = m.red ? 'lighter' : 'screen';
     ctx.fillStyle = m.red ? `rgba(255,60,40,${a * 0.6})` : `rgba(190,240,230,${a})`;
-    ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(m.x + sign * m.depth * par, m.y, m.r, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.globalCompositeOperation = 'source-over';
-  for (const g of ghosts) {
+  const order = ghosts.slice().sort((a, b) => a.depth - b.depth);
+  for (const g of order) {
     if (g.alpha < 0.01) continue;
-    g.type === 'vulto' ? drawVulto(g, t) : drawEspectro(g, t);
+    const T = TYPES[g.type];
+    ctx.save();
+    ctx.translate(g.x + g.jx + sign * g.depth * par, g.y);
+    if (T.aura) {
+      ctx.globalAlpha = g.alpha;
+      ctx.globalCompositeOperation = 'screen';
+      const ag = ctx.createRadialGradient(0, 0, 0, 0, 0, g.size * 0.7);
+      ag.addColorStop(0, 'rgba(170,220,255,0.14)'); ag.addColorStop(1, 'rgba(170,220,255,0)');
+      ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(0, 0, g.size * 0.7, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = g.alpha;
+    ctx.globalCompositeOperation = 'source-over';
+    T.draw(g, t);
+    ctx.restore();
+    // falha de imagem na menina
+    if (g.type === 'menina' && g.jx !== 0 && g.alpha > 0.2) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, g.y - g.size * 0.1, VW, g.size * 0.06); ctx.clip();
+      ctx.translate(g.x + g.jx * -2 + sign * g.depth * par, g.y);
+      ctx.globalAlpha = g.alpha * 0.6;
+      T.draw(g, t);
+      ctx.restore();
+    }
   }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function eyeHud(now) {
+  ctx.save();
+  ctx.font = '600 12px "IBM Plex Mono", monospace';
+  ctx.fillStyle = 'rgba(255,59,59,' + (Math.floor(now / 600) % 2 ? 0.2 : 0.95) + ')';
+  ctx.beginPath(); ctx.arc(VW * 0.22, VH * 0.2, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(223,232,228,0.85)';
+  ctx.fillText('REC', VW * 0.22 + 10, VH * 0.2 + 4);
+  const n = ghosts.filter(g => g.alpha > 0.15).length;
+  ctx.textAlign = 'right';
+  ctx.fillText('ENTIDADES ' + n, VW * 0.78, VH * 0.2 + 4);
+  if (now < msgUntil) {
+    ctx.textAlign = 'center';
+    ctx.font = '18px "Special Elite", "Courier New", monospace';
+    ctx.globalAlpha = clamp((msgUntil - now) / 600, 0, 1);
+    ctx.fillStyle = '#9fe8d0'; ctx.shadowColor = 'rgba(159,232,208,0.8)'; ctx.shadowBlur = 10;
+    ctx.fillText(msgText, VW / 2, VH * 0.32);
+  }
+  ctx.restore();
+}
+
+function render(t, now) {
+  ctx.clearRect(0, 0, W, H);
+  if (!vr) { drawScene(t, 0); return; }
+  const r = video.videoWidth ? coverRect() : null;
+  for (let e = 0; e < 2; e++) {
+    ctx.save();
+    ctx.translate(e * VW, 0);
+    ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.clip();
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH);
+    if (r) {
+      if (HAS_FILTER) ctx.filter = FILTERS[mode];
+      ctx.drawImage(video, r.sx, r.sy, r.sw, r.sh, 0, 0, VW, VH);
+      if (HAS_FILTER) ctx.filter = 'none';
+    }
+    drawScene(t, e === 0 ? 1 : -1);
+    eyeHud(now);
+    const lens = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.32, VW / 2, VH / 2, Math.max(VW, VH) * 0.62);
+    lens.addColorStop(0, 'rgba(0,0,0,0)'); lens.addColorStop(1, 'rgba(0,0,0,1)');
+    ctx.fillStyle = lens; ctx.fillRect(0, 0, VW, VH);
+    ctx.restore();
+  }
+  ctx.fillStyle = '#000'; ctx.fillRect(VW - 1.5, 0, 3, H);
 }
 
 /* HUD */
@@ -428,12 +821,12 @@ function loop(now) {
   lastT = t;
   if (now - lastAnalyze > 90) { analyze(); lastAnalyze = now; }
   update(dt, t);
-  draw(t);
+  render(t, now);
   hud(t);
   requestAnimationFrame(loop);
 }
 
-/* Áudio: zumbido grave + sussurros */
+/* Áudio */
 let audio = null, drone = null, noiseBuf = null;
 function initAudio() {
   try {
@@ -474,14 +867,14 @@ async function openCamera() {
   });
   video.srcObject = stream;
   await video.play();
-  stage.classList.toggle('mirror', facing === 'user');
+  stage.classList.toggle('mirror', facing === 'user' && !vr);
 }
 
 async function start() {
   const err = $('#err');
   err.hidden = true;
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    err.textContent = 'A câmera só funciona com o site aberto por HTTPS (ou localhost). Publique a página no GitHub Pages ou similar e abra pelo link.';
+    err.textContent = 'A câmera só funciona com o site aberto por HTTPS (ou localhost).';
     err.hidden = false; return;
   }
   try {
@@ -497,15 +890,63 @@ async function start() {
   $('#intro').hidden = true;
   resize(); setDate(); setInterval(setDate, 30000);
   startTime = performance.now() / 1000;
-  requestAnimationFrame(loop);
+  if (!running) { running = true; requestAnimationFrame(loop); }
 }
 $('#go').addEventListener('click', start);
+
+/* VR */
+let vrFull = false, vrHintTimer = 0;
+async function enterVR() {
+  vr = true;
+  stage.classList.add('vr');
+  stage.classList.remove('mirror');
+  vrFull = false;
+  try {
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) { await req.call(el, { navigationUI: 'hide' }); vrFull = true; }
+  } catch (e) {}
+  try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {}
+  if (facing === 'user') { facing = 'environment'; try { await openCamera(); } catch (e) {} }
+  resize();
+  const h = $('#vrhint'); h.hidden = false; h.style.opacity = 1;
+  clearTimeout(vrHintTimer);
+  vrHintTimer = setTimeout(() => { h.style.opacity = 0; setTimeout(() => { h.hidden = true; }, 800); }, 3500);
+}
+function exitVR() {
+  if (!vr) return;
+  vr = false;
+  stage.classList.remove('vr');
+  stage.classList.toggle('mirror', facing === 'user');
+  $('#vrhint').hidden = true;
+  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fsEl) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
+  resize();
+}
+$('#vrbtn').addEventListener('click', enterVR);
+let lastTap = 0;
+stage.addEventListener('pointerup', () => {
+  if (!vr) return;
+  const n = performance.now();
+  if (n - lastTap < 380) { lastTap = 0; exitVR(); } else lastTap = n;
+});
+const onFs = () => { if (vr && vrFull && !(document.fullscreenElement || document.webkitFullscreenElement)) exitVR(); };
+document.addEventListener('fullscreenchange', onFs);
+document.addEventListener('webkitfullscreenchange', onFs);
+addEventListener('keydown', e => { if (e.key === 'Escape') exitVR(); });
 
 /* Controles */
 document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => {
   mode = b.dataset.mode;
   document.querySelectorAll('.modes button').forEach(x => x.setAttribute('aria-pressed', x === b));
   video.className = mode === 'normal' ? '' : mode;
+}));
+document.querySelectorAll('.cast button').forEach(b => b.addEventListener('click', () => {
+  const ty = b.dataset.type;
+  if (enabled.has(ty)) { if (enabled.size === 1) return; enabled.delete(ty); }
+  else enabled.add(ty);
+  b.setAttribute('aria-pressed', enabled.has(ty));
 }));
 $('#sens').addEventListener('input', e => { sens = parseFloat(e.target.value); });
 $('#sound').addEventListener('click', e => {
@@ -529,14 +970,13 @@ $('#shot').addEventListener('click', () => {
   const x = c.getContext('2d');
   x.save();
   if (facing === 'user') { x.translate(c.width, 0); x.scale(-1, 1); }
-  const filters = { normal: 'none', night: 'grayscale(1) brightness(1.9) contrast(1.35) sepia(1) hue-rotate(65deg) saturate(2.6)', vhs: 'contrast(1.25) saturate(.55) brightness(1.05) sepia(.25)' };
-  if ('filter' in x) x.filter = filters[mode];
+  if ('filter' in x) x.filter = FILTERS[mode];
   const r = coverRect();
   x.drawImage(video, r.sx, r.sy, r.sw, r.sh, 0, 0, c.width, c.height);
   x.filter = 'none';
   x.drawImage(fx, 0, 0);
   x.restore();
-  const v = x.createRadialGradient(c.width / 2, c.height / 2, c.width * 0.3, c.width / 2, c.height / 2, c.height * 0.75);
+  const v = x.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.3, c.width / 2, c.height / 2, Math.max(c.width, c.height) * 0.75);
   v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.7)');
   x.fillStyle = v; x.fillRect(0, 0, c.width, c.height);
   x.fillStyle = 'rgba(255,255,255,0.85)';
@@ -554,7 +994,8 @@ $('#shot').addEventListener('click', () => {
     $('#pimg').src = lastUrl;
     $('#save').href = lastUrl;
     $('#save').download = 'vulto-' + Date.now() + '.jpg';
-    const canShare = navigator.canShare && navigator.canShare({ files: [new File([b], 'vulto.jpg', { type: 'image/jpeg' })] });
+    let canShare = false;
+    try { canShare = !!(navigator.canShare && navigator.canShare({ files: [new File([b], 'vulto.jpg', { type: 'image/jpeg' })] })); } catch (e) {}
     $('#share').hidden = !canShare;
     $('#preview').hidden = false;
   }, 'image/jpeg', 0.9);
