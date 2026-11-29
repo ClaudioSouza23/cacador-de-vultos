@@ -86,15 +86,25 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
 #vrhud{position:absolute;inset:0;display:none;pointer-events:none}
 #stage.vr #vrhud{display:flex}
 #stage.vr .hud,#stage.vr #panel,#stage.vr #msg,#stage.vr #hint{display:none}
-.eye{flex:1;position:relative;font-size:12px;font-weight:600;letter-spacing:.06em;color:rgba(223,232,228,.85);text-shadow:0 0 6px #000}
+.eye{position:absolute;top:0;bottom:0;font-size:12px;font-weight:600;letter-spacing:.06em;color:rgba(223,232,228,.85);text-shadow:0 0 6px #000}
 .eye .r{position:absolute;left:22%;top:20%;display:flex;gap:6px;align-items:center}
 .eye .r i{width:9px;height:9px;border-radius:50%;background:var(--rec);animation:blink 1.2s steps(2) infinite}
 .eye .c{position:absolute;right:22%;top:20%}
 .eye .m{position:absolute;left:0;right:0;top:32%;text-align:center;font:18px var(--f-display);color:var(--ecto);text-shadow:0 0 10px rgba(159,232,208,.8);transition:opacity .6s;opacity:0}
 .eye .m.show{opacity:1}
-#vrhint,#rotate{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;
+#vradj{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);transform:translateX(-50%);z-index:5;
+  display:flex;flex-direction:column;align-items:center;gap:8px;background:rgba(0,0,0,.78);border:1px solid rgba(255,255,255,.15);
+  border-radius:10px;padding:10px 14px;width:min(92vw,440px);text-align:center;font-size:12px;line-height:1.4;color:var(--fg)}
+#vradj p{margin:0}
+#vradj .adjrow{display:flex;gap:10px;align-items:center;font-weight:600;letter-spacing:.08em;color:var(--dim)}
+#vradj .ibtn{font-size:20px}
+.cross{position:absolute;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border:1px solid rgba(159,232,208,.85);border-radius:50%;pointer-events:none;display:none}
+.cross::before,.cross::after{content:"";position:absolute;background:rgba(159,232,208,.85)}
+.cross::before{left:50%;top:-10px;bottom:-10px;width:1px}
+.cross::after{top:50%;left:-10px;right:-10px;height:1px}
+#stage.vr.adj .cross{display:block}
+#rotate{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;
   font-family:var(--f-display);font-size:20px;color:var(--ecto);text-shadow:0 0 10px #000;pointer-events:none}
-#vrhint{transition:opacity .8s}
 #rotate{display:none;background:rgba(0,0,0,.85);flex-direction:column;gap:10px}
 #rotate small{font-family:var(--f-hud);font-size:12px;color:var(--dim)}
 @media (orientation:portrait){ #stage.vr #rotate{display:flex} }
@@ -145,7 +155,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
     <div class="eye"><div class="r"><i></i>REC</div><div class="c">ENTIDADES <span class="n">0</span></div><div class="m"></div></div>
     <div class="eye"><div class="r"><i></i>REC</div><div class="c">ENTIDADES <span class="n">0</span></div><div class="m"></div></div>
   </div>
-  <div id="vrhint" hidden>Encaixe o celular no óculos VR.<br>Toque duas vezes na tela para sair.</div>
+  <div class="cross"></div><div class="cross"></div>
+  <div id="vradj" hidden>
+    <p>Aproxime ou afaste as imagens até cada mira ficar no centro de uma lente. Depois encaixe no óculos. Toque duas vezes na tela para sair do VR.</p>
+    <div class="adjrow"><button class="ibtn" id="sepm" aria-label="Aproximar imagens">−</button>LENTES<button class="ibtn" id="sepp" aria-label="Afastar imagens">+</button><button class="btn pri" id="sepok">OK</button></div>
+  </div>
   <div id="rotate">Gire o celular para paisagem<small>Toque duas vezes para sair do VR</small></div>
 
   <div id="panel">
@@ -192,6 +206,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
     <li>Permita o uso da câmera.</li>
     <li>Apague as luzes, aponte para um canto escuro e fique parado.</li>
     <li>Ilumine a aparição com a lanterna e ela se desfaz.</li>
+    <li>Mova o celular devagar: a aparição fica presa no ponto onde surgiu.</li>
     <li>Tem óculos VR de celular? Toque em <b>VR</b> e gire o aparelho.</li>
   </ol>
   <button id="go">ABRIR CÂMERA</button>
@@ -417,6 +432,50 @@ const ghosts = [];
 const MAX_GHOSTS = 4;
 let startTime = 0, lastAnalyze = 0, lastT = 0, hintGone = false, running = false;
 let glitch = 0, presence = 0;
+let vrSep = 0; try { vrSep = parseFloat(localStorage.getItem('vrSep')) || 0; } catch (e) {}
+const motionQ = [];
+const LAG = 70; // ms: a imagem da câmera chega um pouco depois do giroscópio
+
+/* Giroscópio: prende as aparições ao cenário quando o celular gira */
+function onMotion(e) {
+  const r = e.rotationRate;
+  if (!r || r.beta == null) return;
+  let dt = e.interval || 16;
+  if (dt < 1) dt *= 1000;
+  motionQ.push([performance.now(), (r.gamma || 0) * dt / 1000, (r.beta || 0) * dt / 1000]);
+  if (motionQ.length > 400) motionQ.splice(0, motionQ.length - 400);
+}
+function enableMotion() {
+  addEventListener('devicemotion', onMotion);
+  // iPhone: precisa pedir permissão dentro do toque do usuário
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      DeviceMotionEvent.requestPermission().catch(() => {});
+    }
+  } catch (e) {}
+}
+function screenAngle() {
+  let a = 0;
+  if (screen.orientation && typeof screen.orientation.angle === 'number') a = screen.orientation.angle;
+  else if (typeof window.orientation === 'number') a = window.orientation;
+  return ((a % 360) + 360) % 360;
+}
+function applyMotion() {
+  if (!motionQ.length) return;
+  const s0 = SRC(), vw = srcW(s0), vh = srcH(s0);
+  const now = performance.now();
+  let ry = 0, rx = 0;
+  while (motionQ.length && now - motionQ[0][0] >= LAG) { const m = motionQ.shift(); ry += m[1]; rx += m[2]; }
+  if ((!ry && !rx) || !vw) return;
+  // distância focal em pixels da vista (câmera principal com ~66° no lado maior)
+  const f = Math.max(vw, vh) / 2 / Math.tan(33 * Math.PI / 180) * Math.max(VW / vw, VH / vh);
+  const sg = facing === 'user' ? -1 : 1;
+  const dx = sg * f * Math.tan(ry * Math.PI / 180), dy = sg * f * Math.tan(rx * Math.PI / 180);
+  let X = dx, Y = dy;
+  const a = screenAngle();
+  if (a === 90) { X = dy; Y = -dx; } else if (a === 270) { X = -dy; Y = dx; } else if (a === 180) { X = -dx; Y = -dy; }
+  for (const g of ghosts) { g.x += X; g.tx += X; g.px += X; g.y += Y; g.ty += Y; g.py += Y; }
+}
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -465,6 +524,7 @@ function resize() {
   GH = Math.max(12, Math.round(GW * VH / VW));
   lum = new Float32Array(GW * GH);
   analyzed = false;
+  if (vr) eyeLayout();
   if (oVW && oVH && (oVW !== VW || oVH !== VH)) {
     const kx = VW / oVW, ky = VH / oVH;
     for (const g of ghosts) { g.x *= kx; g.tx *= kx; g.px *= kx; g.y *= ky; g.ty *= ky; g.py *= ky; }
@@ -556,6 +616,7 @@ function announce(t) {
 }
 
 function update(dt, t) {
+  applyMotion();
   if (analyzed && darkFrac > 0.03 && Math.random() < darkFrac * 0.45 * dt) spawn(false);
 
   for (let i = ghosts.length - 1; i >= 0; i--) {
@@ -568,13 +629,12 @@ function update(dt, t) {
       // caminha devagar pelo cômodo
       g.x += g.walk * VW * 0.028 * dt;
       g.y = g.ty + Math.sin(t * 2.4 + g.phase) * Hpx * 0.006;
-      if (g.x < VW * 0.1 || g.x > VW * 0.9) g.walk *= -1;
     } else if (g.type === 'menina') {
       // anda aos trancos, como vídeo perdendo quadros
       g.jt -= dt;
       if (g.jt <= 0) {
         g.retarget -= 1;
-        if (g.retarget <= 0) { const s = darkSpot(g.x, g.y, Hpx * 0.6); if (s) g.tx = s[0]; g.retarget = rand(2, 4); }
+        if (g.retarget <= 0) { const s = darkSpot(g.x, g.y, Hpx * 0.25); if (s) g.tx = s[0]; g.retarget = rand(2, 4); }
         g.x += (g.tx - g.x) * 0.3;
         g.jx = Math.random() < 0.35 ? rand(-1, 1) * Hpx * 0.04 : 0;
         if (g.jx) glitch = Math.max(glitch, 0.5);
@@ -583,20 +643,14 @@ function update(dt, t) {
     } else if (g.type === 'freira') {
       // aproxima-se lentamente da câmera
       g.h = Math.min(g.h * (1 + dt * 0.03), 1.15);
-      g.y = g.ty = clamp(g.ty, VH * g.h * 0.45, VH - VH * g.h * 0.3);
     } else if (g.type === 'vulto') {
       if (g.dart <= 0 && g.age > 1.2 && Math.random() < dt * 0.35) {
         g.dart = 0.45;
-        g.tx = clamp(g.x + (Math.random() < 0.5 ? -1 : 1) * VW * rand(0.25, 0.45), VW * 0.05, VW * 0.95);
+        g.tx = g.x + (Math.random() < 0.5 ? -1 : 1) * VW * rand(0.25, 0.45);
         glitch = Math.max(glitch, 0.7);
       }
       if (g.dart > 0) { g.dart -= dt; g.x += (g.tx - g.x) * (1 - Math.pow(0.0005, dt)); }
       else g.x += Math.sin(t * 0.5 + g.phase) * VW * 0.003 * dt;
-    } else {
-      g.retarget -= dt;
-      if (g.retarget <= 0) { const s = darkSpot(g.x, g.y, Hpx * 0.3); if (s) { g.tx = s[0]; g.ty = s[1]; } g.retarget = rand(3, 6); }
-      const k = 1 - Math.pow(0.6, dt);
-      g.x += (g.tx - g.x) * k * 0.4; g.y += (g.ty - g.y) * k * 0.4;
     }
 
     // desfoque de movimento a partir da velocidade
@@ -605,7 +659,8 @@ function update(dt, t) {
     const bl = Math.hypot(bx, by); if (bl > 0.3) { bx *= 0.3 / bl; by *= 0.3 / bl; }
     g.bx += (bx - g.bx) * 0.4; g.by += (by - g.by) * 0.4;
 
-    const l = analyzed ? lumAt(g.x, g.y) : 0;
+    const onScreen = g.x > 0 && g.x < VW && g.y > 0 && g.y < VH;
+    const l = analyzed && onScreen ? lumAt(g.x, g.y) : 0;
     const darkness = g.forced ? 1 : clamp((sens * 1.25 - l) / (sens * 1.25) * 1.8, 0, 1);
     const fadeIn = g.type === 'rosto' ? 3 : 1.6;
     const env = Math.min(1, g.age / fadeIn) * Math.min(1, (g.life - g.age) / 2);
@@ -628,7 +683,7 @@ function fillUniforms(sign, t) {
     UB[o] = g.id; UB[o + 1] = g.phase; UB[o + 2] = g.bx; UB[o + 3] = g.by;
     UC[o] = g.type === 'dama' ? Math.sin(t * 2.4 + g.phase) * 0.025 : g.type === 'rosto' ? Math.sin(t * 0.4 + g.phase) * 0.05 : 0;
     UC[o + 1] = Math.sin(t * 1.7 + g.phase) * 0.012;
-    UC[o + 3] = sign * g.depth * 0.018;
+    UC[o + 3] = 0;
   });
   gl.uniform4fv(U.uA, UA); gl.uniform4fv(U.uB, UB); gl.uniform4fv(U.uC, UC);
 }
@@ -647,15 +702,22 @@ function render(t) {
   gl.uniform1f(U.uVR, vr ? 1 : 0);
   const cw = fx.width, ch = fx.height;
   if (!vr) {
+    gl.disable(gl.SCISSOR_TEST);
     gl.viewport(0, 0, cw, ch);
     gl.uniform2f(U.uRes, cw, ch);
     fillUniforms(0, t);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   } else {
     const hw = Math.floor(cw / 2);
+    const sep = vrSep * cw / W;
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.SCISSOR_TEST);
     gl.uniform2f(U.uRes, hw, ch);
     for (let e = 0; e < 2; e++) {
-      gl.viewport(e * hw, 0, hw, ch);
+      const cx = cw / 2 + (e ? 1 : -1) * sep / 2;
+      gl.scissor(e * hw, 0, hw, ch);
+      gl.viewport(Math.round(cx - hw / 2), 0, hw, ch);
       fillUniforms(e === 0 ? 1 : -1, t);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
@@ -748,6 +810,7 @@ function beginLoop() {
 async function start() {
   const err = $('#err');
   err.hidden = true;
+  enableMotion();
   try { if (!prog && !initGL()) throw new Error('sem WebGL'); }
   catch (e) { err.textContent = 'Este navegador não conseguiu ativar os gráficos 3D (WebGL). Tente pelo Chrome atualizado.'; err.hidden = false; return; }
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -769,7 +832,26 @@ async function start() {
 $('#go').addEventListener('click', start);
 
 /* VR */
-let vrFull = false, vrHintTimer = 0;
+let vrFull = false;
+function eyeLayout() {
+  if (!vrSep) vrSep = Math.min(W / 2, 390);
+  vrSep = clamp(vrSep, W * 0.3, W * 0.62);
+  const hw = W / 2;
+  document.querySelectorAll('.eye').forEach((el, e) => {
+    const cx = W / 2 + (e ? 1 : -1) * vrSep / 2;
+    const left = cx - hw / 2;
+    el.style.left = left + 'px'; el.style.width = hw + 'px';
+    el.style.clipPath = e ? 'inset(0 0 0 ' + Math.max(0, W / 2 - left) + 'px)' : 'inset(0 ' + Math.max(0, left + hw - W / 2) + 'px 0 0)';
+  });
+  document.querySelectorAll('.cross').forEach((el, e) => { el.style.left = (W / 2 + (e ? 1 : -1) * vrSep / 2) + 'px'; });
+}
+function nudgeSep(d) {
+  vrSep += d; eyeLayout();
+  try { localStorage.setItem('vrSep', vrSep); } catch (e) {}
+}
+$('#sepm').addEventListener('click', () => nudgeSep(-6));
+$('#sepp').addEventListener('click', () => nudgeSep(6));
+$('#sepok').addEventListener('click', () => { stage.classList.remove('adj'); $('#vradj').hidden = true; });
 async function enterVR() {
   vr = true;
   stage.classList.add('vr');
@@ -783,16 +865,16 @@ async function enterVR() {
   try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {}
   if (facing === 'user') { facing = 'environment'; try { await openCamera(); } catch (e) {} }
   resize();
-  const h = $('#vrhint'); h.hidden = false; h.style.opacity = 1;
-  clearTimeout(vrHintTimer);
-  vrHintTimer = setTimeout(() => { h.style.opacity = 0; setTimeout(() => { h.hidden = true; }, 800); }, 3500);
+  stage.classList.add('adj');
+  $('#vradj').hidden = false;
 }
 function exitVR() {
   if (!vr) return;
   vr = false;
   stage.classList.remove('vr');
   stage.classList.toggle('mirror', facing === 'user');
-  $('#vrhint').hidden = true;
+  stage.classList.remove('adj');
+  $('#vradj').hidden = true;
   try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
   const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
   if (fsEl) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
@@ -800,8 +882,8 @@ function exitVR() {
 }
 $('#vrbtn').addEventListener('click', enterVR);
 let lastTap = 0;
-stage.addEventListener('pointerup', () => {
-  if (!vr) return;
+stage.addEventListener('pointerup', e => {
+  if (!vr || e.target.closest('#vradj')) return;
   const n = performance.now();
   if (n - lastTap < 380) { lastTap = 0; exitVR(); } else lastTap = n;
 });
@@ -874,7 +956,7 @@ $('#share').addEventListener('click', async () => {
 });
 $('#close').addEventListener('click', () => { $('#preview').hidden = true; });
 
-window.__dbg = { initGL, beginLoop, spawn, ghosts, enabled, get VW() { return VW; }, get VH() { return VH; }, set vr(v) { vr = v; stage.classList.toggle('vr', v); resize(); } };
+window.__dbg = { initGL, beginLoop, enableMotion, get vrSep() { return vrSep; }, spawn, ghosts, enabled, get VW() { return VW; }, get VH() { return VH; }, set vr(v) { vr = v; stage.classList.toggle('vr', v); resize(); } };
 resize();
 })();
 </script>
