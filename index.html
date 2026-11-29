@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#05070a">
+<title>Caçador de Vultos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: câmera em tela cheia; HUD de filmadora no topo, painel de controle no rodapé */
+:root{
+  --bg:#05070a; --fg:#dfe8e4; --dim:#7d8a86; --ecto:#9fe8d0; --rec:#ff3b3b; --panel:rgba(6,10,12,.62);
+  --f-display:"Special Elite","Courier New",monospace;
+  --f-hud:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-hud);overflow:hidden;
+  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;overflow:hidden;background:#000}
+#cam,#fx{position:absolute;inset:0;width:100%;height:100%}
+#cam{object-fit:cover}
+#stage.mirror #cam,#stage.mirror #fx{transform:scaleX(-1)}
+#cam.night{filter:grayscale(1) brightness(1.9) contrast(1.35) sepia(1) hue-rotate(65deg) saturate(2.6)}
+#cam.vhs{filter:contrast(1.25) saturate(.55) brightness(1.05) sepia(.25)}
+#vignette{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.75) 100%)}
+#grain{position:absolute;inset:-50%;pointer-events:none;opacity:.08;mix-blend-mode:screen;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  animation:grain .4s steps(4) infinite}
+#grain.burst{opacity:.45}
+@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-6%,4%)}50%{transform:translate(5%,-3%)}75%{transform:translate(-3%,-6%)}100%{transform:translate(0,0)}}
+
+/* HUD */
+.hud{position:absolute;left:0;right:0;pointer-events:none;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#top{top:0;padding-top:calc(env(safe-area-inset-top,0px) + 12px);display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
+  text-shadow:0 0 6px rgba(0,0,0,.9);font-size:13px;letter-spacing:.06em}
+.rec{display:flex;align-items:center;gap:8px;font-weight:600}
+.rec i{width:11px;height:11px;border-radius:50%;background:var(--rec);box-shadow:0 0 8px var(--rec);animation:blink 1.2s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.stamp{color:var(--dim);font-size:11px;margin-top:4px;font-variant-numeric:tabular-nums}
+.emf{text-align:right}
+.emf .lbl{font-size:10px;color:var(--dim);letter-spacing:.14em}
+.bars{display:flex;gap:3px;justify-content:flex-end;margin:5px 0 4px;height:18px;align-items:flex-end}
+.bars span{width:7px;background:rgba(255,255,255,.14);border-radius:1px}
+.bars span:nth-child(1){height:30%}.bars span:nth-child(2){height:45%}.bars span:nth-child(3){height:60%}.bars span:nth-child(4){height:80%}.bars span:nth-child(5){height:100%}
+.bars span.on{background:#58e07a}.bars span.on.w{background:#f2c84b}.bars span.on.h{background:var(--rec);box-shadow:0 0 6px var(--rec)}
+.count{font-variant-numeric:tabular-nums}
+#msg{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-family:var(--f-display);font-size:20px;color:var(--ecto);
+  text-shadow:0 0 12px rgba(159,232,208,.8);opacity:0;transition:opacity .6s;white-space:nowrap;pointer-events:none}
+#msg.show{opacity:1}
+#hint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);text-align:center;font-size:12px;color:var(--dim);
+  text-shadow:0 0 6px #000;transition:opacity .8s;pointer-events:none;padding-inline:16px}
+
+/* Painel */
+#panel{position:absolute;left:0;right:0;bottom:0;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px);padding-top:12px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  background:linear-gradient(to top,rgba(0,0,0,.85),rgba(0,0,0,0));display:flex;flex-direction:column;gap:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.modes{display:flex;gap:6px;background:var(--panel);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:4px}
+.modes button{font:600 11px var(--f-hud);letter-spacing:.08em;color:var(--dim);background:none;border:0;border-radius:999px;padding:7px 11px;cursor:pointer}
+.modes button[aria-pressed="true"]{background:rgba(159,232,208,.18);color:var(--ecto)}
+.slider{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--dim);flex:1;min-width:0}
+.slider input{flex:1;min-width:0;accent-color:var(--ecto)}
+.ibtn{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:var(--panel);color:var(--fg);
+  display:grid;place-items:center;cursor:pointer;flex:none}
+.ibtn svg{width:20px;height:20px}
+.ibtn[aria-pressed="false"]{color:var(--dim)}
+#shot{width:68px;height:68px;border-radius:50%;border:3px solid var(--fg);background:rgba(255,255,255,.08);cursor:pointer;position:relative;flex:none}
+#shot::after{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--fg);transition:transform .1s}
+#shot:active::after{transform:scale(.85)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-offset:2px}
+
+/* Tela inicial */
+#intro{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:center;gap:22px;
+  padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));
+  background:radial-gradient(ellipse at 50% 35%,#13201d 0%,#05070a 70%)}
+#intro h1{font-family:var(--f-display);font-weight:400;font-size:clamp(38px,11vw,64px);line-height:1;margin:0;color:var(--ecto);
+  text-shadow:0 0 18px rgba(159,232,208,.45);text-wrap:balance}
+#intro p{margin:0;max-width:34ch;line-height:1.6;color:var(--fg);font-size:14px}
+#intro ol{margin:0;padding-left:20px;max-width:36ch;line-height:1.7;color:var(--dim);font-size:13px}
+#go{align-self:flex-start;font:600 14px var(--f-hud);letter-spacing:.12em;color:#04110d;background:var(--ecto);border:0;border-radius:6px;
+  padding:15px 26px;cursor:pointer;box-shadow:0 0 24px rgba(159,232,208,.35)}
+#err{color:#ff9a8a;font-size:13px;max-width:38ch;line-height:1.5}
+.tag{font-size:11px;color:var(--dim);letter-spacing:.14em}
+
+/* Prévia da foto */
+#preview{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  padding:calc(env(safe-area-inset-top,0px) + 16px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 16px) max(16px,env(safe-area-inset-left,0px))}
+#preview img{max-width:100%;max-height:72vh;border:1px solid rgba(255,255,255,.2);border-radius:4px}
+#preview .row{gap:10px;flex-wrap:wrap;justify-content:center}
+.btn{font:600 13px var(--f-hud);letter-spacing:.06em;padding:12px 18px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:none;color:var(--fg);cursor:pointer;text-decoration:none}
+.btn.pri{background:var(--ecto);color:#04110d;border-color:var(--ecto)}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:25;transition:opacity .35s}
+@media (prefers-reduced-motion:reduce){#grain{animation:none}.rec i{animation:none}}
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="fx"></canvas>
+  <div id="vignette"></div>
+  <div id="grain"></div>
+
+  <div class="hud" id="top">
+    <div>
+      <div class="rec"><i></i>REC <span id="clock">00:00:00</span></div>
+      <div class="stamp" id="date"></div>
+    </div>
+    <div class="emf">
+      <div class="lbl">MEDIDOR EMF</div>
+      <div class="bars" id="bars"><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="count">ENTIDADES: <span id="count">0</span></div>
+    </div>
+  </div>
+  <div id="msg"></div>
+  <div id="hint">Aponte para cantos escuros, embaixo da cama ou um quarto apagado.</div>
+
+  <div id="panel">
+    <div class="row">
+      <div class="modes" role="group" aria-label="Filtro da câmera">
+        <button data-mode="normal" aria-pressed="true">NORMAL</button>
+        <button data-mode="night" aria-pressed="false">NOTURNA</button>
+        <button data-mode="vhs" aria-pressed="false">VHS</button>
+      </div>
+      <button class="ibtn" id="sound" aria-pressed="true" aria-label="Som">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path id="wave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+      </button>
+    </div>
+    <div class="row">
+      <label class="slider" for="sens">SENSIBILIDADE
+        <input type="range" id="sens" min="0.06" max="0.5" step="0.01" value="0.24">
+      </label>
+    </div>
+    <div class="row">
+      <button class="ibtn" id="flip" aria-label="Trocar câmera">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2"/><path d="M14 9v2h2M10 17v-2H8"/></svg>
+      </button>
+      <button id="shot" aria-label="Tirar foto"></button>
+      <button class="ibtn" id="summon" aria-label="Invocar entidade">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V10a6 6 0 0 1 12 0v11l-2-2-2 2-2-2-2 2-2-2z"/><circle cx="10" cy="10" r="1" fill="currentColor"/><circle cx="14" cy="10" r="1" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="intro">
+  <div class="tag">SIMULADOR PARANORMAL · REALIDADE AUMENTADA</div>
+  <h1>Caçador de Vultos</h1>
+  <p>A câmera analisa a luz de cada ponto da imagem em tempo real. Onde estiver escuro o bastante, entidades começam a se manifestar.</p>
+  <ol>
+    <li>Permita o uso da câmera.</li>
+    <li>Apague as luzes ou aponte para um canto escuro.</li>
+    <li>Ilumine o fantasma com a lanterna e ele some.</li>
+  </ol>
+  <button id="go">ABRIR CÂMERA</button>
+  <div id="err" hidden></div>
+</div>
+
+<div id="flash"></div>
+<div id="preview" hidden>
+  <img id="pimg" alt="Foto capturada com as entidades">
+  <div class="row">
+    <button class="btn pri" id="share">COMPARTILHAR</button>
+    <a class="btn" id="save" download="vulto.jpg">SALVAR</a>
+    <button class="btn" id="close">VOLTAR</button>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const stage = $('#stage'), video = $('#cam'), fx = $('#fx'), ctx = fx.getContext('2d');
+const an = document.createElement('canvas'), actx = an.getContext('2d', { willReadFrequently: true });
+
+let W = 0, H = 0, dpr = 1;
+let stream = null, facing = 'environment';
+let sens = 0.24, mode = 'normal', soundOn = true;
+const GW = 48; let GH = 36;
+let lum = new Float32Array(GW * GH), darkFrac = 0, analyzed = false;
+const ghosts = [], motes = [];
+const MAX_GHOSTS = 4;
+let startTime = 0, lastAnalyze = 0, lastT = 0, hintGone = false;
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
+  fx.width = Math.round(W * dpr); fx.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  GH = Math.max(12, Math.round(GW * H / W));
+  lum = new Float32Array(GW * GH);
+}
+addEventListener('resize', resize);
+
+/* Recorte "cover": mesma área que o <video> mostra na tela */
+function coverRect() {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const s = Math.max(W / vw, H / vh);
+  const sw = W / s, sh = H / s;
+  return { sx: (vw - sw) / 2, sy: (vh - sh) / 2, sw, sh };
+}
+
+function analyze() {
+  if (!video.videoWidth) return;
+  const r = coverRect();
+  an.width = GW; an.height = GH;
+  actx.drawImage(video, r.sx, r.sy, r.sw, r.sh, 0, 0, GW, GH);
+  const d = actx.getImageData(0, 0, GW, GH).data;
+  let dark = 0;
+  for (let i = 0, p = 0; i < lum.length; i++, p += 4) {
+    const v = (0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2]) / 255;
+    lum[i] = v;
+    if (v < sens) dark++;
+  }
+  darkFrac = dark / lum.length;
+  analyzed = true;
+}
+
+function lumAt(x, y) {
+  const cx = clamp(Math.floor(x / W * GW), 0, GW - 1);
+  const cy = clamp(Math.floor(y / H * GH), 0, GH - 1);
+  return lum[cy * GW + cx];
+}
+
+/* Escolhe uma célula escura cercada de escuridão */
+function darkSpot(nearX, nearY, radius) {
+  const cand = [];
+  for (let y = 1; y < GH - 1; y++) for (let x = 1; x < GW - 1; x++) {
+    const px = (x + 0.5) / GW * W, py = (y + 0.5) / GH * H;
+    if (radius && Math.hypot(px - nearX, py - nearY) > radius) continue;
+    let n = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (lum[(y + j) * GW + x + i] < sens) n++;
+    if (n >= 7) cand.push([px, py]);
+  }
+  return cand.length ? cand[(Math.random() * cand.length) | 0] : null;
+}
+
+const NAMES = ['algo se aproxima…', 'você não está sozinho', 'presença detectada', 'está atrás de você?', 'temperatura caindo…'];
+function spawn(forced) {
+  if (ghosts.length >= MAX_GHOSTS) return;
+  let spot = darkSpot();
+  if (!spot && !forced) return;
+  if (!spot) spot = [rand(W * .2, W * .8), rand(H * .25, H * .65)];
+  const base = clamp(Math.min(W, H) / 400, 0.8, 2.2);
+  ghosts.push({
+    x: spot[0], y: spot[1], tx: spot[0], ty: spot[1],
+    size: rand(80, 170) * base,
+    type: Math.random() < 0.3 ? 'vulto' : 'espectro',
+    age: 0, life: rand(6, 13), alpha: 0, phase: rand(0, 6.28),
+    retarget: rand(1.5, 3.5), forced: !!forced
+  });
+  announce(NAMES[(Math.random() * NAMES.length) | 0]);
+  whisper();
+  if (navigator.vibrate) navigator.vibrate([40, 60, 90]);
+  const g = $('#grain'); g.classList.add('burst'); setTimeout(() => g.classList.remove('burst'), 350);
+}
+
+let msgTimer = 0;
+function announce(t) {
+  const m = $('#msg'); m.textContent = t; m.classList.add('show');
+  clearTimeout(msgTimer); msgTimer = setTimeout(() => m.classList.remove('show'), 2200);
+}
+
+function update(dt, t) {
+  if (analyzed && darkFrac > 0.03 && Math.random() < darkFrac * 0.55 * dt) spawn(false);
+
+  for (let i = ghosts.length - 1; i >= 0; i--) {
+    const g = ghosts[i];
+    g.age += dt;
+    g.retarget -= dt;
+    if (g.retarget <= 0) {
+      const s = darkSpot(g.x, g.y, g.size * 1.6);
+      if (s) { g.tx = s[0]; g.ty = s[1]; }
+      g.retarget = rand(2, 4.5);
+    }
+    const k = 1 - Math.pow(0.35, dt);
+    g.x += (g.tx - g.x) * k * 0.6;
+    g.y += (g.ty - g.y) * k * 0.6;
+
+    // Some quando a região fica clara (ex.: lanterna)
+    const l = lumAt(g.x, g.y);
+    const darkness = g.forced ? 1 : clamp((sens * 1.25 - l) / (sens * 1.25) * 1.8, 0, 1);
+    const env = Math.min(1, g.age / 1.4) * Math.min(1, (g.life - g.age) / 1.8);
+    const flicker = 0.82 + 0.18 * Math.sin(t * 13 + g.phase) * Math.sin(t * 3.1);
+    const target = clamp(darkness * env * flicker, 0, 1);
+    g.alpha += (target - g.alpha) * (1 - Math.pow(0.02, dt));
+
+    if (g.alpha > 0.25 && Math.random() < dt * 6) {
+      motes.push({ x: g.x + rand(-g.size * .3, g.size * .3), y: g.y + g.size * .35, vx: rand(-8, 8), vy: rand(-22, -6), life: rand(1, 2.2), age: 0, r: rand(1, 2.6), a: g.alpha, red: g.type === 'vulto' });
+    }
+    if (g.age > g.life) ghosts.splice(i, 1);
+  }
+  for (let i = motes.length - 1; i >= 0; i--) {
+    const m = motes[i]; m.age += dt; m.x += m.vx * dt; m.y += m.vy * dt;
+    if (m.age > m.life) motes.splice(i, 1);
+  }
+}
+
+function drawEspectro(g, t) {
+  const s = g.size, w = s * 0.42, h = s, headY = -h * 0.22;
+  ctx.save();
+  ctx.translate(g.x, g.y + Math.sin(t * 1.4 + g.phase) * s * 0.06);
+  ctx.rotate(Math.sin(t * 0.8 + g.phase) * 0.09);
+  ctx.globalAlpha = g.alpha;
+  ctx.globalCompositeOperation = 'screen';
+
+  ctx.beginPath();
+  ctx.moveTo(-w, headY);
+  ctx.arc(0, headY, w, Math.PI, 0);
+  ctx.bezierCurveTo(w * 1.05, h * 0.1, w * 1.25, h * 0.3, w * 1.2, h * 0.48);
+  const N = 22;
+  for (let k = 0; k <= N; k++) {
+    const x = w * 1.2 - (k / N) * w * 2.4;
+    const y = h * 0.48 + Math.sin(k * 0.95 + t * 4.5 + g.phase) * h * 0.055 + Math.sin(k * 2.3 - t * 2) * h * 0.02;
+    ctx.lineTo(x, y);
+  }
+  ctx.bezierCurveTo(-w * 1.25, h * 0.3, -w * 1.05, h * 0.1, -w, headY);
+  ctx.closePath();
+
+  const gr = ctx.createLinearGradient(0, headY - w, 0, h * 0.55);
+  gr.addColorStop(0, 'rgba(236,248,255,0.92)');
+  gr.addColorStop(0.45, 'rgba(205,232,255,0.55)');
+  gr.addColorStop(1, 'rgba(170,215,255,0)');
+  ctx.fillStyle = gr;
+  ctx.shadowColor = 'rgba(170,230,255,0.95)';
+  ctx.shadowBlur = s * 0.4;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // olhos e boca
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = g.alpha * 0.85;
+  ctx.fillStyle = 'rgb(8,10,18)';
+  const ey = headY - w * 0.05;
+  ctx.beginPath(); ctx.ellipse(-w * 0.36, ey, w * 0.16, w * 0.26, 0.12, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(w * 0.36, ey, w * 0.16, w * 0.26, -0.12, 0, Math.PI * 2); ctx.fill();
+  const wail = 0.6 + 0.4 * Math.sin(t * 2.2 + g.phase);
+  ctx.beginPath(); ctx.ellipse(0, headY + w * 0.55, w * 0.13, w * 0.22 * wail, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawVulto(g, t) {
+  const s = g.size * 1.15;
+  ctx.save();
+  ctx.translate(g.x, g.y + Math.sin(t * 0.9 + g.phase) * s * 0.03);
+  const sway = Math.sin(t * 0.6 + g.phase) * 0.05;
+  ctx.rotate(sway);
+  ctx.globalAlpha = g.alpha;
+
+  const gr = ctx.createLinearGradient(0, -s * 0.5, 0, s * 0.6);
+  gr.addColorStop(0, 'rgba(0,0,0,0.92)');
+  gr.addColorStop(0.6, 'rgba(0,0,0,0.75)');
+  gr.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gr;
+  ctx.shadowColor = 'rgba(0,0,0,0.9)';
+  ctx.shadowBlur = s * 0.25;
+
+  ctx.beginPath(); ctx.arc(0, -s * 0.36, s * 0.13, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.08, -s * 0.24);
+  ctx.quadraticCurveTo(-s * 0.3, -s * 0.2, -s * 0.3, -s * 0.02);
+  ctx.lineTo(-s * 0.24, s * 0.6);
+  ctx.lineTo(s * 0.24, s * 0.6);
+  ctx.lineTo(s * 0.3, -s * 0.02);
+  ctx.quadraticCurveTo(s * 0.3, -s * 0.2, s * 0.08, -s * 0.24);
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // olhos que brilham
+  const blink = (Math.sin(t * 0.7 + g.phase * 3) > 0.97) ? 0.1 : 1;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = 'rgba(255,40,30,0.95)';
+  ctx.shadowColor = 'rgba(255,30,20,1)';
+  ctx.shadowBlur = s * 0.08;
+  ctx.beginPath(); ctx.ellipse(-s * 0.045, -s * 0.37, s * 0.022, s * 0.012 * blink, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(s * 0.045, -s * 0.37, s * 0.022, s * 0.012 * blink, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function draw(t) {
+  ctx.clearRect(0, 0, W, H);
+  for (const m of motes) {
+    const a = m.a * (1 - m.age / m.life) * 0.7;
+    ctx.globalCompositeOperation = m.red ? 'lighter' : 'screen';
+    ctx.fillStyle = m.red ? `rgba(255,60,40,${a * 0.6})` : `rgba(190,240,230,${a})`;
+    ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  for (const g of ghosts) {
+    if (g.alpha < 0.01) continue;
+    g.type === 'vulto' ? drawVulto(g, t) : drawEspectro(g, t);
+  }
+}
+
+/* HUD */
+const bars = [...document.querySelectorAll('#bars span')];
+let emf = 0;
+function hud(t) {
+  const e = Math.floor(t - startTime);
+  const p = n => String(n).padStart(2, '0');
+  $('#clock').textContent = `${p(e / 3600 | 0)}:${p((e / 60 | 0) % 60)}:${p(e % 60)}`;
+  const visible = ghosts.filter(g => g.alpha > 0.15);
+  $('#count').textContent = visible.length;
+  const strongest = ghosts.reduce((m, g) => Math.max(m, g.alpha), 0);
+  const target = clamp(darkFrac * 1.4 + strongest * 3.6 + Math.random() * 0.6, 0, 5);
+  emf += (target - emf) * 0.15;
+  bars.forEach((b, i) => {
+    b.className = emf > i + 0.3 ? 'on' + (i >= 4 ? ' h' : i >= 2 ? ' w' : '') : '';
+  });
+  if (!hintGone && visible.length) { hintGone = true; $('#hint').style.opacity = 0; }
+  if (drone) drone.gain.gain.setTargetAtTime(soundOn ? 0.015 + strongest * 0.05 : 0, audio.currentTime, 0.3);
+}
+function setDate() {
+  const d = new Date();
+  $('#date').textContent = d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function loop(now) {
+  const t = now / 1000;
+  const dt = Math.min(0.05, t - (lastT || t));
+  lastT = t;
+  if (now - lastAnalyze > 90) { analyze(); lastAnalyze = now; }
+  update(dt, t);
+  draw(t);
+  hud(t);
+  requestAnimationFrame(loop);
+}
+
+/* Áudio: zumbido grave + sussurros */
+let audio = null, drone = null, noiseBuf = null;
+function initAudio() {
+  try {
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    const gain = audio.createGain(); gain.gain.value = 0; gain.connect(audio.destination);
+    const o1 = audio.createOscillator(), o2 = audio.createOscillator();
+    o1.frequency.value = 52; o2.frequency.value = 55.3; o2.type = 'triangle';
+    o1.connect(gain); o2.connect(gain); o1.start(); o2.start();
+    drone = { gain };
+    noiseBuf = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+    const ch = noiseBuf.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+  } catch (e) { audio = null; }
+}
+function whisper() {
+  if (!audio || !soundOn) return;
+  const t0 = audio.currentTime;
+  const src = audio.createBufferSource(); src.buffer = noiseBuf;
+  const bp = audio.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6;
+  bp.frequency.setValueAtTime(rand(700, 1100), t0);
+  bp.frequency.exponentialRampToValueAtTime(rand(1800, 2600), t0 + 0.6);
+  bp.frequency.exponentialRampToValueAtTime(rand(500, 800), t0 + 1.5);
+  const g = audio.createGain();
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(0.35, t0 + 0.25);
+  g.gain.linearRampToValueAtTime(0.12, t0 + 0.8);
+  g.gain.linearRampToValueAtTime(0, t0 + 1.6);
+  src.connect(bp); bp.connect(g); g.connect(audio.destination);
+  src.start(t0); src.stop(t0 + 1.7);
+}
+
+/* Câmera */
+async function openCamera() {
+  if (stream) stream.getTracks().forEach(tr => tr.stop());
+  stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+    audio: false
+  });
+  video.srcObject = stream;
+  await video.play();
+  stage.classList.toggle('mirror', facing === 'user');
+}
+
+async function start() {
+  const err = $('#err');
+  err.hidden = true;
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    err.textContent = 'A câmera só funciona com o site aberto por HTTPS (ou localhost). Publique a página no GitHub Pages ou similar e abra pelo link.';
+    err.hidden = false; return;
+  }
+  try {
+    await openCamera();
+  } catch (e) {
+    err.textContent = e && e.name === 'NotAllowedError'
+      ? 'Permissão negada. Libere a câmera nas configurações do navegador para este site e tente de novo.'
+      : 'Não consegui abrir a câmera (' + (e && e.name || 'erro') + '). Feche outros apps que estejam usando a câmera e tente de novo.';
+    err.hidden = false; return;
+  }
+  initAudio();
+  try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch (e) {}
+  $('#intro').hidden = true;
+  resize(); setDate(); setInterval(setDate, 30000);
+  startTime = performance.now() / 1000;
+  requestAnimationFrame(loop);
+}
+$('#go').addEventListener('click', start);
+
+/* Controles */
+document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll('.modes button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  video.className = mode === 'normal' ? '' : mode;
+}));
+$('#sens').addEventListener('input', e => { sens = parseFloat(e.target.value); });
+$('#sound').addEventListener('click', e => {
+  soundOn = !soundOn;
+  e.currentTarget.setAttribute('aria-pressed', soundOn);
+  $('#wave').style.display = soundOn ? '' : 'none';
+  if (audio && audio.state === 'suspended') audio.resume();
+});
+$('#flip').addEventListener('click', async () => {
+  facing = facing === 'environment' ? 'user' : 'environment';
+  try { await openCamera(); } catch (e) { facing = facing === 'environment' ? 'user' : 'environment'; }
+});
+$('#summon').addEventListener('click', () => spawn(true));
+
+/* Foto */
+let lastBlob = null, lastUrl = null;
+$('#shot').addEventListener('click', () => {
+  if (!video.videoWidth) return;
+  const c = document.createElement('canvas');
+  c.width = fx.width; c.height = fx.height;
+  const x = c.getContext('2d');
+  x.save();
+  if (facing === 'user') { x.translate(c.width, 0); x.scale(-1, 1); }
+  const filters = { normal: 'none', night: 'grayscale(1) brightness(1.9) contrast(1.35) sepia(1) hue-rotate(65deg) saturate(2.6)', vhs: 'contrast(1.25) saturate(.55) brightness(1.05) sepia(.25)' };
+  if ('filter' in x) x.filter = filters[mode];
+  const r = coverRect();
+  x.drawImage(video, r.sx, r.sy, r.sw, r.sh, 0, 0, c.width, c.height);
+  x.filter = 'none';
+  x.drawImage(fx, 0, 0);
+  x.restore();
+  const v = x.createRadialGradient(c.width / 2, c.height / 2, c.width * 0.3, c.width / 2, c.height / 2, c.height * 0.75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.7)');
+  x.fillStyle = v; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = 'rgba(255,255,255,0.85)';
+  x.font = `${14 * dpr}px "IBM Plex Mono", monospace`;
+  x.fillText('● REC  ' + $('#date').textContent, 16 * dpr, 30 * dpr);
+  x.fillText('Caçador de Vultos', 16 * dpr, c.height - 20 * dpr);
+
+  const f = $('#flash'); f.style.transition = 'none'; f.style.opacity = 0.9;
+  requestAnimationFrame(() => { f.style.transition = 'opacity .35s'; f.style.opacity = 0; });
+
+  c.toBlob(b => {
+    lastBlob = b;
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = URL.createObjectURL(b);
+    $('#pimg').src = lastUrl;
+    $('#save').href = lastUrl;
+    $('#save').download = 'vulto-' + Date.now() + '.jpg';
+    const canShare = navigator.canShare && navigator.canShare({ files: [new File([b], 'vulto.jpg', { type: 'image/jpeg' })] });
+    $('#share').hidden = !canShare;
+    $('#preview').hidden = false;
+  }, 'image/jpeg', 0.9);
+});
+$('#share').addEventListener('click', async () => {
+  try { await navigator.share({ files: [new File([lastBlob], 'vulto.jpg', { type: 'image/jpeg' })], title: 'Caçador de Vultos' }); } catch (e) {}
+});
+$('#close').addEventListener('click', () => { $('#preview').hidden = true; });
+
+resize();
+})();
+</script>
+</body>
+</html>
