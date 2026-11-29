@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Mono:wght@400;600&display=swap">
 <style>
-/* Layout: câmera em tela cheia; HUD de filmadora no topo, painel no rodapé (retrato) ou na lateral (paisagem); VR divide a tela em dois olhos */
+/* Layout: câmera processada por WebGL em tela cheia; HUD de filmadora no topo, painel no rodapé (retrato) ou na lateral (paisagem); VR divide a tela em dois olhos */
 :root{
   --bg:#05070a; --fg:#dfe8e4; --dim:#7d8a86; --ecto:#9fe8d0; --rec:#ff3b3b; --panel:rgba(6,10,12,.62);
   --f-display:"Special Elite","Courier New",monospace;
@@ -21,18 +21,9 @@
 html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-hud);overflow:hidden;
   -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 #stage{position:fixed;inset:0;overflow:hidden;background:#000}
-#cam,#fx{position:absolute;inset:0;width:100%;height:100%}
-#cam{object-fit:cover}
-#stage.mirror #cam,#stage.mirror #fx{transform:scaleX(-1)}
-#cam.night{filter:grayscale(1) brightness(1.9) contrast(1.35) sepia(1) hue-rotate(65deg) saturate(2.6)}
-#cam.vhs{filter:contrast(1.25) saturate(.55) brightness(1.05) sepia(.25)}
-#vignette{position:absolute;inset:0;pointer-events:none;
-  background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.75) 100%)}
-#grain{position:absolute;inset:-50%;pointer-events:none;opacity:.08;mix-blend-mode:screen;
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  animation:grain .4s steps(4) infinite}
-#grain.burst{opacity:.45}
-@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-6%,4%)}50%{transform:translate(5%,-3%)}75%{transform:translate(-3%,-6%)}100%{transform:translate(0,0)}}
+#cam{position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+#fx{position:absolute;inset:0;width:100%;height:100%}
+#stage.mirror #fx{transform:scaleX(-1)}
 
 /* HUD */
 .hud{position:absolute;left:0;right:0;pointer-events:none;
@@ -80,7 +71,6 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:
 #shot:active::after{transform:scale(.85)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-offset:2px}
 
-/* Paisagem: painel vira coluna lateral */
 @media (orientation:landscape) and (max-height:560px){
   #panel{left:auto;top:0;width:var(--side);justify-content:center;gap:9px;
     padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px);padding-left:16px;
@@ -92,10 +82,16 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
   .ibtn{width:40px;height:40px}
 }
 
-/* VR: o canvas desenha os dois olhos; a interface some */
-#stage.vr #cam{opacity:0}
-#stage.vr #fx{transform:none}
-#stage.vr .hud,#stage.vr #panel,#stage.vr #msg,#stage.vr #hint,#stage.vr #vignette{display:none}
+/* VR */
+#vrhud{position:absolute;inset:0;display:none;pointer-events:none}
+#stage.vr #vrhud{display:flex}
+#stage.vr .hud,#stage.vr #panel,#stage.vr #msg,#stage.vr #hint{display:none}
+.eye{flex:1;position:relative;font-size:12px;font-weight:600;letter-spacing:.06em;color:rgba(223,232,228,.85);text-shadow:0 0 6px #000}
+.eye .r{position:absolute;left:22%;top:20%;display:flex;gap:6px;align-items:center}
+.eye .r i{width:9px;height:9px;border-radius:50%;background:var(--rec);animation:blink 1.2s steps(2) infinite}
+.eye .c{position:absolute;right:22%;top:20%}
+.eye .m{position:absolute;left:0;right:0;top:32%;text-align:center;font:18px var(--f-display);color:var(--ecto);text-shadow:0 0 10px rgba(159,232,208,.8);transition:opacity .6s;opacity:0}
+.eye .m.show{opacity:1}
 #vrhint,#rotate{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;
   font-family:var(--f-display);font-size:20px;color:var(--ecto);text-shadow:0 0 10px #000;pointer-events:none}
 #vrhint{transition:opacity .8s}
@@ -116,7 +112,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
 #err{color:#ff9a8a;font-size:13px;max-width:38ch;line-height:1.5}
 .tag{font-size:11px;color:var(--dim);letter-spacing:.14em}
 
-/* Prévia da foto */
 #preview{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
   padding:calc(env(safe-area-inset-top,0px) + 16px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 16px) max(16px,env(safe-area-inset-left,0px))}
 #preview img{max-width:100%;max-height:72vh;border:1px solid rgba(255,255,255,.2);border-radius:4px}
@@ -124,7 +119,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
 .btn{font:600 13px var(--f-hud);letter-spacing:.06em;padding:12px 18px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:none;color:var(--fg);cursor:pointer;text-decoration:none}
 .btn.pri{background:var(--ecto);color:#04110d;border-color:var(--ecto)}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:25;transition:opacity .35s}
-@media (prefers-reduced-motion:reduce){#grain{animation:none}.rec i{animation:none}}
+@media (prefers-reduced-motion:reduce){.rec i,.eye .r i{animation:none}}
 </style>
 </head>
 <body>
@@ -132,8 +127,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
 <div id="stage">
   <video id="cam" playsinline muted autoplay></video>
   <canvas id="fx"></canvas>
-  <div id="vignette"></div>
-  <div id="grain"></div>
 
   <div class="hud" id="top">
     <div>
@@ -147,25 +140,28 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
     </div>
   </div>
   <div id="msg"></div>
-  <div id="hint">Aponte para cantos escuros, embaixo da cama ou um quarto apagado.</div>
+  <div id="hint">Aponte para cantos escuros, um corredor ou um quarto apagado e espere.</div>
+  <div id="vrhud">
+    <div class="eye"><div class="r"><i></i>REC</div><div class="c">ENTIDADES <span class="n">0</span></div><div class="m"></div></div>
+    <div class="eye"><div class="r"><i></i>REC</div><div class="c">ENTIDADES <span class="n">0</span></div><div class="m"></div></div>
+  </div>
   <div id="vrhint" hidden>Encaixe o celular no óculos VR.<br>Toque duas vezes na tela para sair.</div>
   <div id="rotate">Gire o celular para paisagem<small>Toque duas vezes para sair do VR</small></div>
 
   <div id="panel">
     <div class="row">
       <div class="modes" role="group" aria-label="Filtro da câmera">
-        <button data-mode="normal" aria-pressed="true">NORMAL</button>
-        <button data-mode="night" aria-pressed="false">NOTURNA</button>
-        <button data-mode="vhs" aria-pressed="false">VHS</button>
+        <button data-mode="0" aria-pressed="true">NORMAL</button>
+        <button data-mode="1" aria-pressed="false">NOTURNA</button>
+        <button data-mode="2" aria-pressed="false">VHS</button>
       </div>
     </div>
     <div class="cast" role="group" aria-label="Entidades que podem aparecer">
-      <button data-type="espectro" aria-pressed="true">Espectro</button>
-      <button data-type="vulto" aria-pressed="true">Vulto</button>
+      <button data-type="rosto" aria-pressed="true">Rosto na Parede</button>
+      <button data-type="dama" aria-pressed="true">Dama de Branco</button>
       <button data-type="menina" aria-pressed="true">Menina do Poço</button>
       <button data-type="freira" aria-pressed="true">Freira</button>
-      <button data-type="boneca" aria-pressed="true">Boneca</button>
-      <button data-type="palhaco" aria-pressed="true">Palhaço</button>
+      <button data-type="vulto" aria-pressed="true">Vulto</button>
     </div>
     <div class="row">
       <label class="slider" for="sens">SENSIBILIDADE
@@ -191,11 +187,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
 <div id="intro">
   <div class="tag">SIMULADOR PARANORMAL · REALIDADE AUMENTADA</div>
   <h1>Caçador de Vultos</h1>
-  <p>A câmera analisa a luz de cada ponto da imagem em tempo real. Onde estiver escuro o bastante, entidades começam a se manifestar.</p>
+  <p>A câmera analisa a luz de cada ponto da imagem em tempo real. Onde estiver escuro o bastante, aparições começam a se formar na própria imagem.</p>
   <ol>
     <li>Permita o uso da câmera.</li>
-    <li>Apague as luzes ou aponte para um canto escuro.</li>
-    <li>Ilumine a entidade com a lanterna e ela some.</li>
+    <li>Apague as luzes, aponte para um canto escuro e fique parado.</li>
+    <li>Ilumine a aparição com a lanterna e ela se desfaz.</li>
     <li>Tem óculos VR de celular? Toque em <b>VR</b> e gire o aparelho.</li>
   </ol>
   <button id="go">ABRIR CÂMERA</button>
@@ -204,7 +200,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
 
 <div id="flash"></div>
 <div id="preview" hidden>
-  <img id="pimg" alt="Foto capturada com as entidades">
+  <img id="pimg" alt="Foto capturada com as aparições">
   <div class="row">
     <button class="btn pri" id="share">COMPARTILHAR</button>
     <a class="btn" id="save" download="vulto.jpg">SALVAR</a>
@@ -212,64 +208,283 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ecto);outline-o
   </div>
 </div>
 
+<script id="vs" type="x-shader/x-vertex">
+attribute vec2 aPos;
+varying vec2 vUv;
+void main(){ vUv = vec2(aPos.x * .5 + .5, .5 - aPos.y * .5); gl_Position = vec4(aPos, 0., 1.); }
+</script>
+<script id="fs" type="x-shader/x-fragment">
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D uCam;
+uniform vec2 uRes;
+uniform vec4 uCrop;
+uniform float uTime;
+uniform float uMode;
+uniform float uPresence;
+uniform float uGlitch;
+uniform float uVR;
+uniform vec4 uA[4];   // x, y (0..1, y para baixo), altura (fração da tela), alpha
+uniform vec4 uB[4];   // tipo, fase, desfoque de movimento x, y
+uniform vec4 uC[4];   // inclinação, balanço dos braços, -, paralaxe
+varying vec2 vUv;
+
+float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p){
+  vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1., 0.)), u.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), u.x), u.y);
+}
+float fbm(vec2 p){
+  float v = 0., a = .5;
+  for (int i = 0; i < 4; i++){ v += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= .5; }
+  return v;
+}
+float sdCapsule(vec2 p, vec2 a, vec2 b, float r){
+  vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.);
+  return length(pa - ba * h) - r;
+}
+float sdEllipse(vec2 p, vec2 r){
+  float k0 = length(p / r); float k1 = length(p / (r * r)) + 1e-5;
+  return k0 * (k0 - 1.) / k1;
+}
+float sdTrap(vec2 p, float y0, float y1, float w0, float w1){
+  float t = clamp((p.y - y1) / (y0 - y1), 0., 1.);
+  float w = mix(w1, w0, t);
+  return max((abs(p.x) - w) * .95, max(p.y - y0, y1 - p.y));
+}
+float smin(float a, float b, float k){ float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
+float g2(vec2 q, vec2 c, vec2 r){ vec2 d = (q - c) / r; return exp(-dot(d, d)); }
+
+// t: 0 rosto, 1 dama, 2 menina, 3 freira, 4 vulto
+float body(vec2 q, int t, float sw){
+  if (t == 0) return sdEllipse(q - vec2(0., .02), vec2(.26, .34));
+  if (t == 3){
+    float hood = sdEllipse(q - vec2(0., .35), vec2(.095, .115));
+    return smin(hood, sdTrap(q, .3, -.5, .115, .25), .04);
+  }
+  float hy = t == 2 ? .34 : .37;
+  vec2 hr = t == 2 ? vec2(.075, .09) : vec2(.062, .078);
+  float sh = t == 4 ? .14 : .105;
+  float d = sdEllipse(q - vec2(0., hy), hr);
+  d = smin(d, sdCapsule(q, vec2(0., hy - .08), vec2(0., hy - .12), .03), .03);
+  d = smin(d, sdCapsule(q, vec2(-sh, .245), vec2(sh, .245), t == 4 ? .055 : .035), .04);
+  d = smin(d, sdTrap(q, .26, -.05, sh * .95, .085), .03);
+  float ay = t == 4 ? -.18 : -.07;
+  d = min(d, sdCapsule(q, vec2(-sh - .01, .235), vec2(-sh - .03 + sw, ay), .027));
+  d = min(d, sdCapsule(q, vec2(sh + .01, .235), vec2(sh + .03 - sw, ay), .027));
+  if (t == 4){
+    d = smin(d, sdTrap(q, -.03, -.5, .1, .08), .03);
+  } else {
+    d = smin(d, sdTrap(q, -.03, -.5, .085, t == 2 ? .16 : .2), .03);
+    d = smin(d, sdCapsule(q, vec2(0., hy + .01), vec2(0., t == 2 ? .06 : .14), t == 2 ? .085 : .075), .02);
+  }
+  return d;
+}
+
+void main(){
+  vec2 px = vUv * uRes;
+  float light = 0., dark = 0.;
+  vec3 glow = vec3(0.);
+  vec2 refr = vec2(0.);
+
+  for (int i = 0; i < 4; i++){
+    float a = uA[i].w;
+    if (a < .003) continue;
+    vec2 gp = vec2(uA[i].x + uC[i].w, uA[i].y) * uRes;
+    float H = uA[i].z * uRes.y;
+    vec2 q = (px - gp) / H; q.y = -q.y;
+    if (abs(q.x) > .5 || q.y > .62 || q.y < -.66) continue;
+    float tl = uC[i].x; float cs = cos(tl), sn = sin(tl);
+    q = vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y);
+    int t = int(uB[i].x + .5);
+    float ph = uB[i].y;
+    vec2 v = uB[i].zw;
+    float sw = uC[i].y;
+
+    float n = fbm(q * 5. + vec2(ph, -uTime * .35));
+    float n2 = fbm(q * 13. + vec2(-uTime * .2, ph * 1.7));
+    float m = 0.;
+    for (int k = 0; k < 4; k++){
+      float d = body(q + v * (float(k) / 3.), t, sw);
+      m += smoothstep(.035, -.03, d + (n - .5) * .1);
+    }
+    m *= .25;
+    float dens = m * (.45 + .75 * n) * (.75 + .5 * n2);
+    if (t != 0) dens *= smoothstep(-.58, -.12, q.y);
+    float hy = t == 2 ? .34 : .37;
+
+    if (t == 0){
+      light += dens * a * .8;
+      float open = .6 + .4 * sin(uTime * 1.7 + ph);
+      float f = g2(q, vec2(-.1, .12), vec2(.055, .045)) + g2(q, vec2(.1, .12), vec2(.055, .045)) + g2(q, vec2(0., -.13), vec2(.045, .07 * open));
+      f += g2(q, vec2(0., .0), vec2(.02, .06)) * .35;
+      dark += f * a * smoothstep(0., .3, m) * .95;
+    } else if (t == 1 || t == 2){
+      light += dens * a;
+      float hair = smoothstep(.02, -.03, sdCapsule(q, vec2(0., hy + .03), vec2(0., t == 2 ? .06 : .14), t == 2 ? .085 : .075));
+      float face = smoothstep(.01, -.02, sdEllipse(q - vec2(0., hy - .01), vec2(.045, .06)));
+      float streak = noise(vec2(q.x * 150. + ph, q.y * 7.)) * .6 + noise(vec2(q.x * 60. - ph, q.y * 3.)) * .4;
+      float cover = t == 2 ? 1. : (1. - face * .9);
+      dark += hair * cover * (.62 + .3 * streak) * a * .88 * smoothstep(0., .3, m + hair * .3);
+      if (t == 1){
+        dark += (g2(q, vec2(-.022, hy + .005), vec2(.013, .01)) + g2(q, vec2(.022, hy + .005), vec2(.013, .01)) + g2(q, vec2(0., hy - .04), vec2(.01, .015))) * a * .85;
+      } else {
+        float pk = step(.7, sin(uTime * .9 + ph));
+        light += g2(q, vec2(.02, hy - .005), vec2(.013, .007)) * pk * a * 1.3;
+        dark += g2(q, vec2(.02, hy - .005), vec2(.004, .004)) * pk * a;
+      }
+    } else if (t == 3){
+      float face = smoothstep(.012, -.02, sdEllipse(q - vec2(0., .345), vec2(.047, .062)));
+      dark += m * a * .88 * (1. - face) * (.75 + .35 * n) * smoothstep(-.6, -.2, q.y);
+      light += face * a * (.5 + .35 * n) * m;
+      float open = .3 + .7 * pow(max(0., sin(uTime * 1.3 + ph)), 3.);
+      float f = g2(q, vec2(-.019, .36), vec2(.013, .013)) + g2(q, vec2(.019, .36), vec2(.013, .013)) + g2(q, vec2(0., .318), vec2(.011, .008 + .014 * open));
+      dark += f * a * face * .95;
+      glow += vec3(1., .78, .25) * (g2(q, vec2(-.019, .36), vec2(.0035, .0035)) + g2(q, vec2(.019, .36), vec2(.0035, .0035))) * a * .9;
+    } else {
+      dark += m * a * .9 * (.7 + .4 * n) * smoothstep(-.62, -.25, q.y);
+      float bl = step(.15, fract(uTime * .13 + ph));
+      glow += vec3(1., .2, .15) * (g2(q, vec2(-.022, .375), vec2(.006, .003)) + g2(q, vec2(.022, .375), vec2(.006, .003))) * a * .55 * bl;
+    }
+    if (t < 3){
+      float w = smoothstep(.6, .9, fbm(q * 3.5 + vec2(ph, -uTime * .5))) * smoothstep(.16, 0., body(q, t, sw));
+      light += w * a * .35;
+    }
+    refr += (vec2(n, n2) - .5) * m * a * .014;
+  }
+
+  vec2 uv = vUv + refr;
+  if (uGlitch > .01){
+    float band = floor(uv.y * 28. + uTime * 7.);
+    float r = hash(vec2(band, floor(uTime * 18.)));
+    if (r < uGlitch * .3) uv.x += (r - .5) * .08 * uGlitch;
+  }
+  uv = clamp(uv, 0., 1.);
+  vec2 cuv = uCrop.xy + uv * uCrop.zw;
+  float ca = (.0007 + .0018 * uPresence + .004 * uGlitch) * uCrop.z;
+  vec3 col;
+  col.r = texture2D(uCam, cuv + vec2(ca, 0.)).r;
+  col.g = texture2D(uCam, cuv).g;
+  col.b = texture2D(uCam, cuv - vec2(ca, 0.)).b;
+
+  float sceneL = dot(col, vec3(.299, .587, .114));
+  vec3 tint = vec3(.82, .88, .96);
+  float L = clamp(light, 0., 1.3);
+  vec3 ghostCol = tint * (.32 + sceneL * .8);
+  col = 1. - (1. - col) * (1. - ghostCol * L);
+  col *= 1. - clamp(dark, 0., .95);
+  col += glow;
+
+  float grain = hash(px + fract(uTime * 7.3) * 400.) - .5;
+  if (uMode > .5 && uMode < 1.5){
+    float l = dot(col, vec3(.3, .59, .11));
+    l = pow(clamp(l * 2.4, 0., 1.), .75);
+    col = vec3(.22, 1., .38) * l + grain * .12;
+  } else if (uMode > 1.5){
+    float l = dot(col, vec3(.3, .59, .11));
+    col = mix(col, vec3(l), .35) * vec3(1.06, 1., .88);
+    col *= .9 + .1 * sin(vUv.y * uRes.y * 1.6);
+    col += grain * .09;
+  } else {
+    col += grain * (.035 + .05 * uPresence);
+  }
+  vec2 c = vUv - .5;
+  float vig = uVR > .5 ? smoothstep(.62, .32, length(c * vec2(1., 1.05))) : 1. - .45 * pow(length(c) * 1.25, 2.2);
+  col *= vig;
+  gl_FragColor = vec4(clamp(col, 0., 1.), 1.);
+}
+</script>
+
 <script>
 (() => {
 'use strict';
 const $ = s => document.querySelector(s);
-const stage = $('#stage'), video = $('#cam'), fx = $('#fx'), ctx = fx.getContext('2d');
+const stage = $('#stage'), video = $('#cam'), fx = $('#fx');
 const an = document.createElement('canvas'), actx = an.getContext('2d', { willReadFrequently: true });
-const HAS_FILTER = 'filter' in ctx;
-const FILTERS = {
-  normal: 'none',
-  night: 'grayscale(1) brightness(1.9) contrast(1.35) sepia(1) hue-rotate(65deg) saturate(2.6)',
-  vhs: 'contrast(1.25) saturate(.55) brightness(1.05) sepia(.25)'
-};
+const SRC = () => window.__testSrc || video;
+const srcW = s => s.videoWidth || s.width || 0;
+const srcH = s => s.videoHeight || s.height || 0;
 
 let W = 0, H = 0, VW = 0, VH = 0, dpr = 1, vr = false;
 let stream = null, facing = 'environment';
-let sens = 0.24, mode = 'normal', soundOn = true;
+let sens = 0.24, mode = 0, soundOn = true;
 const GW = 48; let GH = 36;
 let lum = new Float32Array(GW * GH), darkFrac = 0, analyzed = false;
-const ghosts = [], motes = [];
+const ghosts = [];
 const MAX_GHOSTS = 4;
 let startTime = 0, lastAnalyze = 0, lastT = 0, hintGone = false, running = false;
-let msgText = '', msgUntil = 0;
+let glitch = 0, presence = 0;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = a => a[(Math.random() * a.length) | 0];
 
-/* Vista lógica: tela inteira, ou meia tela por olho no VR */
+/* ===== WebGL ===== */
+const gl = fx.getContext('webgl', { preserveDrawingBuffer: true, antialias: false }) ||
+           fx.getContext('experimental-webgl', { preserveDrawingBuffer: true });
+let prog, U = {}, tex;
+function initGL() {
+  if (!gl) return false;
+  const sh = (type, id) => {
+    const s = gl.createShader(type); gl.shaderSource(s, $(id).textContent); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  };
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, '#vs'));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, '#fs'));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'aPos');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ['uCam', 'uRes', 'uCrop', 'uTime', 'uMode', 'uPresence', 'uGlitch', 'uVR', 'uA', 'uB', 'uC']) U[n] = gl.getUniformLocation(prog, n);
+  tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.uniform1i(U.uCam, 0);
+  return true;
+}
+
 function resize() {
   const oVW = VW, oVH = VH;
   W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
   VW = vr ? W / 2 : W; VH = H;
-  fx.width = Math.round(W * dpr); fx.height = Math.round(H * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const rs = Math.min(dpr, 1280 / Math.max(W, H));
+  fx.width = Math.round(W * rs); fx.height = Math.round(H * rs);
   GH = Math.max(12, Math.round(GW * VH / VW));
   lum = new Float32Array(GW * GH);
   analyzed = false;
   if (oVW && oVH && (oVW !== VW || oVH !== VH)) {
-    const kx = VW / oVW, ky = VH / oVH, ks = Math.min(VW, VH) / Math.min(oVW, oVH);
-    for (const g of ghosts) { g.x *= kx; g.tx *= kx; g.y *= ky; g.ty *= ky; g.size *= ks; }
-    motes.length = 0;
+    const kx = VW / oVW, ky = VH / oVH;
+    for (const g of ghosts) { g.x *= kx; g.tx *= kx; g.px *= kx; g.y *= ky; g.ty *= ky; g.py *= ky; }
   }
 }
 addEventListener('resize', resize);
 
-/* Recorte "cover": mesma área que o vídeo ocupa na vista */
 function coverRect() {
-  const vw = video.videoWidth, vh = video.videoHeight;
+  const s0 = SRC(), vw = srcW(s0), vh = srcH(s0);
   const s = Math.max(VW / vw, VH / vh);
   const sw = VW / s, sh = VH / s;
-  return { sx: (vw - sw) / 2, sy: (vh - sh) / 2, sw, sh };
+  return { sx: (vw - sw) / 2, sy: (vh - sh) / 2, sw, sh, vw, vh };
 }
 
 function analyze() {
-  if (!video.videoWidth) return;
+  const s0 = SRC();
+  if (!srcW(s0)) return;
   const r = coverRect();
   an.width = GW; an.height = GH;
-  actx.drawImage(video, r.sx, r.sy, r.sw, r.sh, 0, 0, GW, GH);
+  actx.drawImage(s0, r.sx, r.sy, r.sw, r.sh, 0, 0, GW, GH);
   const d = actx.getImageData(0, 0, GW, GH).data;
   let dark = 0;
   for (let i = 0, p = 0; i < lum.length; i++, p += 4) {
@@ -300,333 +515,12 @@ function darkSpot(nearX, nearY, radius) {
 }
 
 /* ===== Entidades ===== */
-function drawEspectro(g, t) {
-  const s = g.size, w = s * 0.42, h = s, headY = -h * 0.22;
-  ctx.translate(0, Math.sin(t * 1.4 + g.phase) * s * 0.06);
-  ctx.rotate(Math.sin(t * 0.8 + g.phase) * 0.09);
-  ctx.globalCompositeOperation = 'screen';
-  ctx.beginPath();
-  ctx.moveTo(-w, headY);
-  ctx.arc(0, headY, w, Math.PI, 0);
-  ctx.bezierCurveTo(w * 1.05, h * 0.1, w * 1.25, h * 0.3, w * 1.2, h * 0.48);
-  const N = 22;
-  for (let k = 0; k <= N; k++) {
-    const x = w * 1.2 - (k / N) * w * 2.4;
-    const y = h * 0.48 + Math.sin(k * 0.95 + t * 4.5 + g.phase) * h * 0.055 + Math.sin(k * 2.3 - t * 2) * h * 0.02;
-    ctx.lineTo(x, y);
-  }
-  ctx.bezierCurveTo(-w * 1.25, h * 0.3, -w * 1.05, h * 0.1, -w, headY);
-  ctx.closePath();
-  const gr = ctx.createLinearGradient(0, headY - w, 0, h * 0.55);
-  gr.addColorStop(0, 'rgba(236,248,255,0.92)');
-  gr.addColorStop(0.45, 'rgba(205,232,255,0.55)');
-  gr.addColorStop(1, 'rgba(170,215,255,0)');
-  ctx.fillStyle = gr;
-  ctx.shadowColor = 'rgba(170,230,255,0.95)';
-  ctx.shadowBlur = s * 0.4;
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha *= 0.85;
-  ctx.fillStyle = 'rgb(8,10,18)';
-  const ey = headY - w * 0.05;
-  ctx.beginPath(); ctx.ellipse(-w * 0.36, ey, w * 0.16, w * 0.26, 0.12, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(w * 0.36, ey, w * 0.16, w * 0.26, -0.12, 0, Math.PI * 2); ctx.fill();
-  const wail = 0.6 + 0.4 * Math.sin(t * 2.2 + g.phase);
-  ctx.beginPath(); ctx.ellipse(0, headY + w * 0.55, w * 0.13, w * 0.22 * wail, 0, 0, Math.PI * 2); ctx.fill();
-}
-
-function drawVulto(g, t) {
-  const s = g.size;
-  ctx.translate(0, Math.sin(t * 0.9 + g.phase) * s * 0.03);
-  ctx.rotate(Math.sin(t * 0.6 + g.phase) * 0.05);
-  const gr = ctx.createLinearGradient(0, -s * 0.5, 0, s * 0.6);
-  gr.addColorStop(0, 'rgba(0,0,0,0.92)');
-  gr.addColorStop(0.6, 'rgba(0,0,0,0.75)');
-  gr.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = gr;
-  ctx.shadowColor = 'rgba(0,0,0,0.9)';
-  ctx.shadowBlur = s * 0.25;
-  ctx.beginPath(); ctx.arc(0, -s * 0.36, s * 0.13, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(-s * 0.08, -s * 0.24);
-  ctx.quadraticCurveTo(-s * 0.3, -s * 0.2, -s * 0.3, -s * 0.02);
-  ctx.lineTo(-s * 0.24, s * 0.6);
-  ctx.lineTo(s * 0.24, s * 0.6);
-  ctx.lineTo(s * 0.3, -s * 0.02);
-  ctx.quadraticCurveTo(s * 0.3, -s * 0.2, s * 0.08, -s * 0.24);
-  ctx.closePath(); ctx.fill();
-  ctx.shadowBlur = 0;
-  const blink = (Math.sin(t * 0.7 + g.phase * 3) > 0.97) ? 0.1 : 1;
-  glowEyes(s * 0.045, -s * 0.37, s * 0.022, s * 0.012 * blink, 'rgba(255,40,30,0.95)', 'rgba(255,30,20,1)', s * 0.08);
-}
-
-function glowEyes(dx, y, rx, ry, color, glow, blur) {
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = color; ctx.shadowColor = glow; ctx.shadowBlur = blur;
-  ctx.beginPath(); ctx.ellipse(-dx, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(dx, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-
-/* Menina do poço: vestido branco, cabelo cobrindo o rosto, movimento travado */
-function drawMenina(g, t) {
-  const s = g.size, headY = -s * 0.36, hr = s * 0.075;
-  ctx.globalCompositeOperation = 'source-over';
-  const gr = ctx.createLinearGradient(0, -s * 0.28, 0, s * 0.5);
-  gr.addColorStop(0, 'rgba(232,232,222,0.95)');
-  gr.addColorStop(0.7, 'rgba(195,202,192,0.75)');
-  gr.addColorStop(1, 'rgba(190,195,185,0)');
-  ctx.fillStyle = gr;
-  ctx.shadowColor = 'rgba(200,230,255,0.6)'; ctx.shadowBlur = s * 0.08;
-  ctx.beginPath();
-  ctx.moveTo(-s * 0.09, -s * 0.29); ctx.lineTo(s * 0.09, -s * 0.29); ctx.lineTo(s * 0.17, s * 0.48);
-  for (let k = 0; k <= 10; k++) {
-    ctx.lineTo(s * 0.17 - k / 10 * s * 0.34, s * 0.48 + (k % 2 ? -1 : 1) * s * 0.025 + Math.sin(t * 3 + k) * s * 0.008);
-  }
-  ctx.closePath(); ctx.fill();
-  ctx.shadowBlur = 0;
-  // manchas de lama no vestido
-  ctx.fillStyle = 'rgba(60,70,55,0.35)';
-  for (let k = 0; k < 5; k++) {
-    ctx.beginPath(); ctx.ellipse(Math.sin(k * 7.1) * s * 0.1, s * (0.05 + k * 0.08), s * 0.03, s * 0.018, k, 0, Math.PI * 2); ctx.fill();
-  }
-  // braços pendurados
-  ctx.strokeStyle = 'rgba(212,212,202,0.92)'; ctx.lineWidth = s * 0.022; ctx.lineCap = 'round';
-  const sw = Math.sin(t * 1.7 + g.phase) * s * 0.01;
-  ctx.beginPath();
-  ctx.moveTo(-s * 0.09, -s * 0.26); ctx.lineTo(-s * 0.13 + sw, s * 0.1);
-  ctx.moveTo(s * 0.09, -s * 0.26); ctx.lineTo(s * 0.13 - sw, s * 0.1);
-  ctx.stroke();
-  // dedos
-  ctx.lineWidth = s * 0.006;
-  for (const side of [-1, 1]) for (let f = -1; f <= 1; f++) {
-    const hx = side * (s * 0.13) - side * sw, hy = s * 0.1;
-    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + f * s * 0.008, hy + s * 0.035); ctx.stroke();
-  }
-  // cabeça
-  ctx.fillStyle = 'rgba(200,200,195,0.9)';
-  ctx.beginPath(); ctx.arc(0, headY, hr, 0, Math.PI * 2); ctx.fill();
-  // cabelo
-  ctx.strokeStyle = 'rgba(6,6,10,0.95)'; ctx.lineWidth = s * 0.011;
-  for (let i = 0; i < 46; i++) {
-    const a = Math.PI + (i / 45) * Math.PI;
-    const x0 = Math.cos(a) * hr * 1.05, y0 = headY + Math.sin(a) * hr * 1.05;
-    const len = s * (0.24 + ((i * 37) % 11) / 11 * 0.2);
-    ctx.beginPath(); ctx.moveTo(x0, y0);
-    ctx.bezierCurveTo(x0 * 1.3, headY + hr, x0 * 1.15 + Math.sin(t * 1.2 + i) * s * 0.01, y0 + len * 0.6,
-      x0 * 1.05 + Math.sin(t * 1.5 + i * 0.7) * s * 0.015, y0 + len);
-    ctx.stroke();
-  }
-  ctx.fillStyle = 'rgba(5,5,8,0.92)';
-  ctx.beginPath(); ctx.ellipse(0, headY + hr * 0.6, hr * 1.05, hr * 1.9, 0, 0, Math.PI * 2); ctx.fill();
-  // um olho espiando entre os fios
-  if (Math.sin(t * 0.9 + g.phase) > 0.72) {
-    ctx.fillStyle = 'rgba(235,235,230,0.95)';
-    ctx.beginPath(); ctx.ellipse(hr * 0.3, headY + hr * 0.15, hr * 0.3, hr * 0.17, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#000';
-    ctx.beginPath(); ctx.arc(hr * 0.3, headY + hr * 0.15, hr * 0.1, 0, Math.PI * 2); ctx.fill();
-  }
-}
-
-/* Freira: hábito preto, rosto pálido, olhos amarelos, boca que grita */
-function drawFreira(g, t) {
-  const s = g.size, fy = -s * 0.33;
-  ctx.translate(0, Math.sin(t * 0.8 + g.phase) * s * 0.015);
-  ctx.globalCompositeOperation = 'source-over';
-  const gr = ctx.createLinearGradient(0, -s * 0.5, 0, s * 0.5);
-  gr.addColorStop(0, 'rgba(10,10,14,0.96)');
-  gr.addColorStop(0.7, 'rgba(10,10,14,0.8)');
-  gr.addColorStop(1, 'rgba(10,10,14,0)');
-  ctx.fillStyle = gr;
-  ctx.beginPath();
-  ctx.moveTo(0, -s * 0.5);
-  ctx.bezierCurveTo(s * 0.2, -s * 0.5, s * 0.21, -s * 0.3, s * 0.18, -s * 0.2);
-  ctx.lineTo(s * 0.3, s * 0.5); ctx.lineTo(-s * 0.3, s * 0.5); ctx.lineTo(-s * 0.18, -s * 0.2);
-  ctx.bezierCurveTo(-s * 0.21, -s * 0.3, -s * 0.2, -s * 0.5, 0, -s * 0.5);
-  ctx.fill();
-  // touca branca
-  ctx.fillStyle = 'rgba(228,228,222,0.93)';
-  ctx.shadowColor = 'rgba(220,230,255,0.5)'; ctx.shadowBlur = s * 0.05;
-  ctx.beginPath(); ctx.ellipse(0, fy, s * 0.11, s * 0.14, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.shadowBlur = 0;
-  // rosto
-  const fg = ctx.createRadialGradient(0, fy - s * 0.02, s * 0.01, 0, fy, s * 0.11);
-  fg.addColorStop(0, 'rgb(208,206,200)'); fg.addColorStop(1, 'rgb(140,138,135)');
-  ctx.fillStyle = fg;
-  ctx.beginPath(); ctx.ellipse(0, fy + s * 0.01, s * 0.08, s * 0.11, 0, 0, Math.PI * 2); ctx.fill();
-  // olheiras e órbitas
-  ctx.fillStyle = 'rgba(18,10,14,0.95)';
-  ctx.beginPath(); ctx.ellipse(-s * 0.033, fy - s * 0.02, s * 0.024, s * 0.03, 0.2, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(s * 0.033, fy - s * 0.02, s * 0.024, s * 0.03, -0.2, 0, Math.PI * 2); ctx.fill();
-  glowEyes(s * 0.033, fy - s * 0.018, s * 0.008, s * 0.008, 'rgba(255,214,70,1)', 'rgba(255,190,40,1)', s * 0.04);
-  // boca
-  const open = 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(t * 1.3 + g.phase)), 3);
-  ctx.fillStyle = 'rgba(12,6,8,0.97)';
-  ctx.beginPath(); ctx.ellipse(0, fy + s * 0.058, s * 0.028, s * 0.008 + s * 0.03 * open, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(220,215,190,0.9)';
-  for (let k = -2; k <= 2; k++) {
-    const x = k * s * 0.01, y = fy + s * 0.058 - (s * 0.008 + s * 0.03 * open) * 0.85;
-    ctx.beginPath(); ctx.moveTo(x - s * 0.004, y); ctx.lineTo(x + s * 0.004, y); ctx.lineTo(x, y + s * 0.012); ctx.fill();
-  }
-  // veias
-  ctx.strokeStyle = 'rgba(70,60,70,0.5)'; ctx.lineWidth = Math.max(0.6, s * 0.002);
-  ctx.beginPath(); ctx.moveTo(-s * 0.05, fy + s * 0.03); ctx.lineTo(-s * 0.035, fy + s * 0.07); ctx.lineTo(-s * 0.045, fy + s * 0.09);
-  ctx.moveTo(s * 0.055, fy + s * 0.02); ctx.lineTo(s * 0.04, fy + s * 0.06); ctx.stroke();
-}
-
-/* Boneca de porcelana: cabeça que inclina e dá estalos, olhos de vidro */
-function drawBoneca(g, t) {
-  const s = g.size;
-  ctx.globalCompositeOperation = 'source-over';
-  // vestido
-  const dg = ctx.createLinearGradient(0, -s * 0.08, 0, s * 0.4);
-  dg.addColorStop(0, 'rgba(236,228,212,0.95)'); dg.addColorStop(0.75, 'rgba(210,198,180,0.85)'); dg.addColorStop(1, 'rgba(200,190,170,0.1)');
-  ctx.fillStyle = dg;
-  ctx.beginPath(); ctx.moveTo(-s * 0.09, -s * 0.08); ctx.lineTo(s * 0.09, -s * 0.08); ctx.lineTo(s * 0.22, s * 0.36); ctx.lineTo(-s * 0.22, s * 0.36); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(245,240,230,0.9)';
-  for (let k = 0; k < 9; k++) { ctx.beginPath(); ctx.arc(-s * 0.2 + k * s * 0.05, s * 0.36, s * 0.026, 0, Math.PI); ctx.fill(); }
-  ctx.fillStyle = 'rgba(150,40,50,0.8)';
-  ctx.beginPath(); ctx.moveTo(-s * 0.04, -s * 0.07); ctx.lineTo(0, -s * 0.03); ctx.lineTo(s * 0.04, -s * 0.07); ctx.lineTo(0, -s * 0.05); ctx.closePath(); ctx.fill();
-  // cabeça com inclinação
-  const tilt = Math.sin(t * 0.5 + g.phase) * 0.22 + (g.snap || 0);
-  ctx.save();
-  ctx.translate(0, -s * 0.09); ctx.rotate(tilt);
-  const hy = -s * 0.15, hr = s * 0.15;
-  ctx.fillStyle = 'rgb(62,36,22)';
-  for (const side of [-1, 1]) for (let k = 0; k < 6; k++) {
-    ctx.beginPath(); ctx.ellipse(side * hr * 0.88, hy + hr * 0.25 + k * s * 0.045, s * 0.032, s * 0.027, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  const fg = ctx.createRadialGradient(-hr * 0.3, hy - hr * 0.3, hr * 0.1, 0, hy, hr);
-  fg.addColorStop(0, 'rgb(250,240,230)'); fg.addColorStop(1, 'rgb(205,186,176)');
-  ctx.fillStyle = fg; ctx.shadowColor = 'rgba(255,240,230,0.4)'; ctx.shadowBlur = s * 0.05;
-  ctx.beginPath(); ctx.arc(0, hy, hr, 0, Math.PI * 2); ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = 'rgb(62,36,22)';
-  ctx.beginPath(); ctx.ellipse(0, hy - hr * 0.32, hr * 1.04, hr * 0.72, 0, Math.PI, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(30,15,10,0.8)'; ctx.lineWidth = Math.max(1, s * 0.004);
-  ctx.beginPath(); ctx.moveTo(0, hy - hr * 1.02); ctx.lineTo(0, hy - hr * 0.35); ctx.stroke();
-  // bochechas
-  for (const side of [-1, 1]) {
-    const cg = ctx.createRadialGradient(side * hr * 0.55, hy + hr * 0.32, 0, side * hr * 0.55, hy + hr * 0.32, hr * 0.25);
-    cg.addColorStop(0, 'rgba(235,110,120,0.55)'); cg.addColorStop(1, 'rgba(235,110,120,0)');
-    ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(side * hr * 0.55, hy + hr * 0.32, hr * 0.25, 0, Math.PI * 2); ctx.fill();
-  }
-  // olhos de vidro
-  const look = Math.sin(t * 0.4 + g.phase) * hr * 0.06;
-  for (const side of [-1, 1]) {
-    const ex = side * hr * 0.38, ey = hy + hr * 0.02;
-    ctx.fillStyle = 'rgb(240,240,236)';
-    ctx.beginPath(); ctx.ellipse(ex, ey, hr * 0.22, hr * 0.19, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgb(60,110,170)';
-    ctx.beginPath(); ctx.arc(ex + look, ey, hr * 0.13, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#05060a';
-    ctx.beginPath(); ctx.arc(ex + look, ey, hr * 0.065, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.beginPath(); ctx.arc(ex + look - hr * 0.04, ey - hr * 0.05, hr * 0.03, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(20,10,10,0.9)'; ctx.lineWidth = Math.max(1, s * 0.004);
-    for (let k = -2; k <= 2; k++) {
-      ctx.beginPath(); ctx.moveTo(ex + k * hr * 0.08, ey - hr * 0.18); ctx.lineTo(ex + k * hr * 0.1, ey - hr * 0.27); ctx.stroke();
-    }
-  }
-  ctx.fillStyle = 'rgba(180,30,45,0.9)';
-  ctx.beginPath(); ctx.ellipse(0, hy + hr * 0.52, hr * 0.12, hr * 0.06, 0, 0, Math.PI * 2); ctx.fill();
-  // rachadura
-  ctx.strokeStyle = 'rgba(40,30,30,0.85)'; ctx.lineWidth = Math.max(1, s * 0.004);
-  ctx.beginPath();
-  ctx.moveTo(hr * 0.15, hy - hr * 0.9); ctx.lineTo(hr * 0.28, hy - hr * 0.55); ctx.lineTo(hr * 0.18, hy - hr * 0.35);
-  ctx.lineTo(hr * 0.35, hy - hr * 0.1); ctx.lineTo(hr * 0.3, hy + hr * 0.12);
-  ctx.moveTo(hr * 0.28, hy - hr * 0.55); ctx.lineTo(hr * 0.45, hy - hr * 0.5);
-  ctx.stroke();
-  ctx.restore();
-}
-
-/* Palhaço com balão vermelho */
-function drawPalhaco(g, t) {
-  const s = g.size, hy = -s * 0.3, hr = s * 0.12;
-  ctx.globalCompositeOperation = 'source-over';
-  // balão
-  const bx = s * 0.34 + Math.sin(t * 0.8 + g.phase) * s * 0.03, by = -s * 0.56 + Math.sin(t * 1.1 + g.phase) * s * 0.02;
-  ctx.strokeStyle = 'rgba(230,230,230,0.7)'; ctx.lineWidth = Math.max(1, s * 0.004);
-  ctx.beginPath(); ctx.moveTo(s * 0.21, s * 0.04); ctx.quadraticCurveTo(s * 0.36, -s * 0.2, bx, by + s * 0.115); ctx.stroke();
-  const bg = ctx.createRadialGradient(bx - s * 0.03, by - s * 0.04, s * 0.01, bx, by, s * 0.12);
-  bg.addColorStop(0, 'rgb(255,95,85)'); bg.addColorStop(1, 'rgb(140,0,12)');
-  ctx.fillStyle = bg; ctx.shadowColor = 'rgba(255,40,40,0.6)'; ctx.shadowBlur = s * 0.06;
-  ctx.beginPath(); ctx.ellipse(bx, by, s * 0.085, s * 0.11, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.beginPath(); ctx.moveTo(bx - s * 0.012, by + s * 0.118); ctx.lineTo(bx + s * 0.012, by + s * 0.118); ctx.lineTo(bx, by + s * 0.105); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.5)';
-  ctx.beginPath(); ctx.ellipse(bx - s * 0.03, by - s * 0.045, s * 0.014, s * 0.026, -0.4, 0, Math.PI * 2); ctx.fill();
-  // corpo
-  const cg = ctx.createLinearGradient(0, -s * 0.2, 0, s * 0.5);
-  cg.addColorStop(0, 'rgba(175,175,188,0.9)'); cg.addColorStop(0.7, 'rgba(120,120,135,0.6)'); cg.addColorStop(1, 'rgba(110,110,125,0)');
-  ctx.fillStyle = cg;
-  ctx.beginPath(); ctx.moveTo(-s * 0.12, -s * 0.18); ctx.lineTo(-s * 0.26, s * 0.5); ctx.lineTo(s * 0.26, s * 0.5); ctx.lineTo(s * 0.12, -s * 0.18); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(175,175,188,0.9)'; ctx.lineWidth = s * 0.04; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(s * 0.13, -s * 0.13); ctx.lineTo(s * 0.21, s * 0.04); ctx.stroke();
-  ctx.fillStyle = 'rgba(230,80,40,0.9)';
-  for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(0, -s * 0.08 + k * s * 0.09, s * 0.017, 0, Math.PI * 2); ctx.fill(); }
-  // gola de babados
-  ctx.fillStyle = 'rgba(238,236,230,0.95)';
-  for (let k = 0; k < 14; k++) {
-    const a = (k / 14) * Math.PI * 2;
-    ctx.beginPath(); ctx.arc(Math.cos(a) * s * 0.15, -s * 0.18 + Math.sin(a) * s * 0.035, s * 0.032, 0, Math.PI * 2); ctx.fill();
-  }
-  // cabelo
-  ctx.fillStyle = 'rgba(70,150,80,0.95)';
-  for (const side of [-1, 1]) for (let k = 0; k < 3; k++) {
-    ctx.beginPath(); ctx.arc(side * hr * (0.95 + k * 0.18), hy - hr * (0.35 - k * 0.3), hr * 0.38, 0, Math.PI * 2); ctx.fill();
-  }
-  // rosto
-  ctx.fillStyle = 'rgb(240,238,232)'; ctx.shadowColor = 'rgba(255,255,255,0.4)'; ctx.shadowBlur = s * 0.05;
-  ctx.beginPath(); ctx.ellipse(0, hy, hr * 0.9, hr * 1.08, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.shadowBlur = 0;
-  // maquiagem
-  ctx.fillStyle = 'rgba(25,25,40,0.9)';
-  for (const side of [-1, 1]) {
-    const ex = side * hr * 0.35, ey = hy - hr * 0.2;
-    ctx.beginPath(); ctx.moveTo(ex, ey - hr * 0.45); ctx.lineTo(ex + hr * 0.24, ey); ctx.lineTo(ex, ey + hr * 0.45); ctx.lineTo(ex - hr * 0.24, ey); ctx.closePath(); ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(60,110,220,0.9)';
-  ctx.beginPath(); ctx.moveTo(hr * 0.35, hy + hr * 0.3); ctx.quadraticCurveTo(hr * 0.45, hy + hr * 0.45, hr * 0.35, hy + hr * 0.5); ctx.quadraticCurveTo(hr * 0.25, hy + hr * 0.45, hr * 0.35, hy + hr * 0.3); ctx.fill();
-  ctx.fillStyle = 'rgba(20,30,60,0.75)';
-  for (const side of [-1, 1]) {
-    ctx.beginPath(); ctx.ellipse(side * hr * 0.35, hy - hr * 0.2, hr * 0.2, hr * 0.15, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  glowEyes(hr * 0.35, hy - hr * 0.2, hr * 0.07, hr * 0.07, 'rgba(255,230,120,1)', 'rgba(255,200,60,1)', s * 0.03);
-  // sorriso
-  const grin = 0.8 + 0.2 * Math.sin(t * 1.8 + g.phase);
-  ctx.fillStyle = 'rgba(25,5,8,0.95)';
-  ctx.beginPath();
-  ctx.moveTo(-hr * 0.6, hy + hr * 0.38);
-  ctx.quadraticCurveTo(0, hy + hr * (0.38 + 0.6 * grin), hr * 0.6, hy + hr * 0.38);
-  ctx.quadraticCurveTo(0, hy + hr * 0.55, -hr * 0.6, hy + hr * 0.38);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(200,20,35,0.95)'; ctx.lineWidth = hr * 0.1;
-  ctx.beginPath();
-  ctx.moveTo(-hr * 0.75, hy + hr * 0.25);
-  ctx.quadraticCurveTo(0, hy + hr * (0.45 + 0.65 * grin), hr * 0.75, hy + hr * 0.25);
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(235,228,200,0.95)';
-  for (let k = -3; k <= 3; k++) {
-    const x = k * hr * 0.14, y = hy + hr * 0.42;
-    ctx.beginPath(); ctx.moveTo(x - hr * 0.05, y); ctx.lineTo(x + hr * 0.05, y); ctx.lineTo(x, y + hr * 0.13); ctx.fill();
-  }
-  // nariz
-  const ng = ctx.createRadialGradient(-hr * 0.05, hy + hr * 0.08, 0, 0, hy + hr * 0.12, hr * 0.18);
-  ng.addColorStop(0, 'rgb(255,90,80)'); ng.addColorStop(1, 'rgb(170,0,15)');
-  ctx.fillStyle = ng;
-  ctx.beginPath(); ctx.arc(0, hy + hr * 0.12, hr * 0.17, 0, Math.PI * 2); ctx.fill();
-}
-
 const TYPES = {
-  espectro: { draw: drawEspectro, size: [80, 170], aura: true, msgs: ['algo se aproxima…', 'temperatura caindo…'] },
-  vulto: { draw: drawVulto, size: [95, 190], aura: false, msgs: ['está atrás de você?', 'presença detectada'] },
-  menina: { draw: drawMenina, size: [170, 250], aura: true, msgs: ['ela saiu do poço…', 'não olhe nos olhos dela'] },
-  freira: { draw: drawFreira, size: [180, 260], aura: true, msgs: ['reze enquanto pode…', 'o convento nunca fechou'] },
-  boneca: { draw: drawBoneca, size: [110, 160], aura: true, msgs: ['quer brincar comigo?', 'ela mexeu a cabeça…'] },
-  palhaco: { draw: drawPalhaco, size: [150, 210], aura: true, msgs: ['quer um balão?', 'ouviu uma risada?'] }
+  rosto:  { id: 0, h: [0.32, 0.45], life: [8, 14], msgs: ['tem um rosto na parede…', 'ele está olhando pra você'] },
+  dama:   { id: 1, h: [0.62, 0.85], life: [9, 15], msgs: ['ela está andando pelo quarto…', 'um vestido branco no escuro'] },
+  menina: { id: 2, h: [0.42, 0.56], life: [8, 13], msgs: ['ela saiu do poço…', 'não olhe nos olhos dela'] },
+  freira: { id: 3, h: [0.6, 0.82], life: [9, 15], msgs: ['ela está chegando mais perto…', 'reze enquanto pode…'] },
+  vulto:  { id: 4, h: [0.66, 0.9], life: [5, 9], msgs: ['algo passou correndo…', 'presença detectada'] }
 };
 const enabled = new Set(Object.keys(TYPES));
 
@@ -634,181 +528,155 @@ function spawn(forced) {
   if (ghosts.length >= MAX_GHOSTS || !enabled.size) return;
   let spot = darkSpot();
   if (!spot && !forced) return;
-  if (!spot) spot = [rand(VW * .25, VW * .75), rand(VH * .35, VH * .65)];
+  if (!spot) spot = [rand(VW * .3, VW * .7), rand(VH * .45, VH * .6)];
   const type = pick([...enabled]);
   const T = TYPES[type];
-  const base = clamp(Math.min(VW, VH) / 400, 0.7, 2.2);
-  ghosts.push({
-    type, x: spot[0], y: spot[1], tx: spot[0], ty: spot[1],
-    size: rand(T.size[0], T.size[1]) * base,
-    age: 0, life: rand(7, 14), alpha: 0, phase: rand(0, 6.28),
-    retarget: rand(1.5, 3.5), forced: !!forced, depth: rand(0.3, 1),
-    jx: 0, jt: 0, snap: 0
-  });
+  const g = {
+    type, id: T.id, x: spot[0], y: spot[1], tx: spot[0], ty: spot[1], px: spot[0], py: spot[1],
+    h: rand(T.h[0], T.h[1]), age: 0, life: rand(T.life[0], T.life[1]), alpha: 0, phase: rand(0, 6.28),
+    retarget: rand(1.5, 3.5), forced: !!forced, depth: rand(0.3, 1), jx: 0, jt: 0,
+    walk: Math.random() < 0.5 ? -1 : 1, bx: 0, by: 0, dart: 0
+  };
+  // mantém a figura inteira dentro da tela
+  g.y = g.ty = g.py = clamp(g.y, VH * g.h * 0.45, VH - VH * g.h * 0.3);
+  ghosts.push(g);
+  glitch = Math.max(glitch, 0.9);
   announce(pick(T.msgs));
   whisper();
   if (navigator.vibrate) navigator.vibrate([40, 60, 90]);
-  const g = $('#grain'); g.classList.add('burst'); setTimeout(() => g.classList.remove('burst'), 350);
 }
 
 let msgTimer = 0;
 function announce(t) {
-  msgText = t; msgUntil = performance.now() + 2400;
   const m = $('#msg'); m.textContent = t; m.classList.add('show');
-  clearTimeout(msgTimer); msgTimer = setTimeout(() => m.classList.remove('show'), 2200);
+  const vm = document.querySelectorAll('.eye .m');
+  vm.forEach(e => { e.textContent = t; e.classList.add('show'); });
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => { m.classList.remove('show'); vm.forEach(e => e.classList.remove('show')); }, 2400);
 }
 
 function update(dt, t) {
-  if (analyzed && darkFrac > 0.03 && Math.random() < darkFrac * 0.55 * dt) spawn(false);
+  if (analyzed && darkFrac > 0.03 && Math.random() < darkFrac * 0.45 * dt) spawn(false);
 
   for (let i = ghosts.length - 1; i >= 0; i--) {
     const g = ghosts[i];
     g.age += dt;
-    g.retarget -= dt;
-    if (g.retarget <= 0) {
-      const s = darkSpot(g.x, g.y, g.size * 1.4);
-      if (s) { g.tx = s[0]; g.ty = s[1]; }
-      g.retarget = rand(2, 4.5);
-    }
-    const k = 1 - Math.pow(0.35, dt);
-    if (g.type === 'menina') {
-      // anda aos trancos, como um vídeo com quadros faltando
+    g.px = g.x; g.py = g.y;
+    const Hpx = g.h * VH;
+
+    if (g.type === 'dama') {
+      // caminha devagar pelo cômodo
+      g.x += g.walk * VW * 0.028 * dt;
+      g.y = g.ty + Math.sin(t * 2.4 + g.phase) * Hpx * 0.006;
+      if (g.x < VW * 0.1 || g.x > VW * 0.9) g.walk *= -1;
+    } else if (g.type === 'menina') {
+      // anda aos trancos, como vídeo perdendo quadros
       g.jt -= dt;
       if (g.jt <= 0) {
-        g.x += (g.tx - g.x) * 0.25; g.y += (g.ty - g.y) * 0.25;
-        g.jx = Math.random() < 0.35 ? rand(-1, 1) * g.size * 0.05 : 0;
+        g.retarget -= 1;
+        if (g.retarget <= 0) { const s = darkSpot(g.x, g.y, Hpx * 0.6); if (s) g.tx = s[0]; g.retarget = rand(2, 4); }
+        g.x += (g.tx - g.x) * 0.3;
+        g.jx = Math.random() < 0.35 ? rand(-1, 1) * Hpx * 0.04 : 0;
+        if (g.jx) glitch = Math.max(glitch, 0.5);
         g.jt = rand(0.08, 0.7);
       }
+    } else if (g.type === 'freira') {
+      // aproxima-se lentamente da câmera
+      g.h = Math.min(g.h * (1 + dt * 0.03), 1.15);
+      g.y = g.ty = clamp(g.ty, VH * g.h * 0.45, VH - VH * g.h * 0.3);
+    } else if (g.type === 'vulto') {
+      if (g.dart <= 0 && g.age > 1.2 && Math.random() < dt * 0.35) {
+        g.dart = 0.45;
+        g.tx = clamp(g.x + (Math.random() < 0.5 ? -1 : 1) * VW * rand(0.25, 0.45), VW * 0.05, VW * 0.95);
+        glitch = Math.max(glitch, 0.7);
+      }
+      if (g.dart > 0) { g.dart -= dt; g.x += (g.tx - g.x) * (1 - Math.pow(0.0005, dt)); }
+      else g.x += Math.sin(t * 0.5 + g.phase) * VW * 0.003 * dt;
     } else {
-      g.x += (g.tx - g.x) * k * 0.6;
-      g.y += (g.ty - g.y) * k * 0.6;
+      g.retarget -= dt;
+      if (g.retarget <= 0) { const s = darkSpot(g.x, g.y, Hpx * 0.3); if (s) { g.tx = s[0]; g.ty = s[1]; } g.retarget = rand(3, 6); }
+      const k = 1 - Math.pow(0.6, dt);
+      g.x += (g.tx - g.x) * k * 0.4; g.y += (g.ty - g.y) * k * 0.4;
     }
-    if (g.type === 'boneca') {
-      if (Math.random() < dt * 0.25) g.snap = rand(-0.6, 0.6);
-      g.snap *= Math.pow(0.4, dt);
-    }
+
+    // desfoque de movimento a partir da velocidade
+    const vx = (g.x - g.px) / Math.max(dt, 1e-3), vy = (g.y - g.py) / Math.max(dt, 1e-3);
+    let bx = -vx * 0.05 / Hpx, by = vy * 0.05 / Hpx;
+    const bl = Math.hypot(bx, by); if (bl > 0.3) { bx *= 0.3 / bl; by *= 0.3 / bl; }
+    g.bx += (bx - g.bx) * 0.4; g.by += (by - g.by) * 0.4;
 
     const l = analyzed ? lumAt(g.x, g.y) : 0;
     const darkness = g.forced ? 1 : clamp((sens * 1.25 - l) / (sens * 1.25) * 1.8, 0, 1);
-    const env = Math.min(1, g.age / 1.4) * Math.min(1, (g.life - g.age) / 1.8);
-    const flicker = 0.84 + 0.16 * Math.sin(t * 13 + g.phase) * Math.sin(t * 3.1);
+    const fadeIn = g.type === 'rosto' ? 3 : 1.6;
+    const env = Math.min(1, g.age / fadeIn) * Math.min(1, (g.life - g.age) / 2);
+    const flicker = 0.86 + 0.14 * Math.sin(t * 11 + g.phase) * Math.sin(t * 2.7);
     const target = clamp(darkness * env * flicker, 0, 1);
-    g.alpha += (target - g.alpha) * (1 - Math.pow(0.02, dt));
-
-    if (g.alpha > 0.25 && Math.random() < dt * 5) {
-      motes.push({ x: g.x + rand(-g.size * .25, g.size * .25), y: g.y + g.size * .35, vx: rand(-8, 8), vy: rand(-22, -6),
-        life: rand(1, 2.2), age: 0, r: rand(1, 2.6), a: g.alpha, red: g.type === 'vulto' || g.type === 'palhaco', depth: g.depth });
-    }
+    g.alpha += (target - g.alpha) * (1 - Math.pow(0.03, dt));
     if (g.age > g.life) ghosts.splice(i, 1);
   }
-  for (let i = motes.length - 1; i >= 0; i--) {
-    const m = motes[i]; m.age += dt; m.x += m.vx * dt; m.y += m.vy * dt;
-    if (m.age > m.life) motes.splice(i, 1);
-  }
+  glitch *= Math.pow(0.08, dt);
+  presence = ghosts.reduce((m, g) => Math.max(m, g.alpha), 0);
 }
 
-/* Desenha a cena numa vista; sign = deslocamento estéreo (+1 olho esquerdo, -1 direito, 0 sem VR) */
-function drawScene(t, sign) {
-  const par = VW * 0.018;
-  for (const m of motes) {
-    const a = m.a * (1 - m.age / m.life) * 0.7;
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = m.red ? 'lighter' : 'screen';
-    ctx.fillStyle = m.red ? `rgba(255,60,40,${a * 0.6})` : `rgba(190,240,230,${a})`;
-    ctx.beginPath(); ctx.arc(m.x + sign * m.depth * par, m.y, m.r, 0, Math.PI * 2); ctx.fill();
-  }
-  const order = ghosts.slice().sort((a, b) => a.depth - b.depth);
-  for (const g of order) {
-    if (g.alpha < 0.01) continue;
-    const T = TYPES[g.type];
-    ctx.save();
-    ctx.translate(g.x + g.jx + sign * g.depth * par, g.y);
-    if (T.aura) {
-      ctx.globalAlpha = g.alpha;
-      ctx.globalCompositeOperation = 'screen';
-      const ag = ctx.createRadialGradient(0, 0, 0, 0, 0, g.size * 0.7);
-      ag.addColorStop(0, 'rgba(170,220,255,0.14)'); ag.addColorStop(1, 'rgba(170,220,255,0)');
-      ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(0, 0, g.size * 0.7, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.globalAlpha = g.alpha;
-    ctx.globalCompositeOperation = 'source-over';
-    T.draw(g, t);
-    ctx.restore();
-    // falha de imagem na menina
-    if (g.type === 'menina' && g.jx !== 0 && g.alpha > 0.2) {
-      ctx.save();
-      ctx.beginPath(); ctx.rect(0, g.y - g.size * 0.1, VW, g.size * 0.06); ctx.clip();
-      ctx.translate(g.x + g.jx * -2 + sign * g.depth * par, g.y);
-      ctx.globalAlpha = g.alpha * 0.6;
-      T.draw(g, t);
-      ctx.restore();
-    }
-  }
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
+/* ===== Render ===== */
+const UA = new Float32Array(16), UB = new Float32Array(16), UC = new Float32Array(16);
+function fillUniforms(sign, t) {
+  UA.fill(0); UB.fill(0); UC.fill(0);
+  ghosts.slice(0, 4).forEach((g, i) => {
+    const o = i * 4;
+    UA[o] = (g.x + g.jx) / VW; UA[o + 1] = g.y / VH; UA[o + 2] = g.h; UA[o + 3] = g.alpha;
+    UB[o] = g.id; UB[o + 1] = g.phase; UB[o + 2] = g.bx; UB[o + 3] = g.by;
+    UC[o] = g.type === 'dama' ? Math.sin(t * 2.4 + g.phase) * 0.025 : g.type === 'rosto' ? Math.sin(t * 0.4 + g.phase) * 0.05 : 0;
+    UC[o + 1] = Math.sin(t * 1.7 + g.phase) * 0.012;
+    UC[o + 3] = sign * g.depth * 0.018;
+  });
+  gl.uniform4fv(U.uA, UA); gl.uniform4fv(U.uB, UB); gl.uniform4fv(U.uC, UC);
 }
 
-function eyeHud(now) {
-  ctx.save();
-  ctx.font = '600 12px "IBM Plex Mono", monospace';
-  ctx.fillStyle = 'rgba(255,59,59,' + (Math.floor(now / 600) % 2 ? 0.2 : 0.95) + ')';
-  ctx.beginPath(); ctx.arc(VW * 0.22, VH * 0.2, 5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(223,232,228,0.85)';
-  ctx.fillText('REC', VW * 0.22 + 10, VH * 0.2 + 4);
-  const n = ghosts.filter(g => g.alpha > 0.15).length;
-  ctx.textAlign = 'right';
-  ctx.fillText('ENTIDADES ' + n, VW * 0.78, VH * 0.2 + 4);
-  if (now < msgUntil) {
-    ctx.textAlign = 'center';
-    ctx.font = '18px "Special Elite", "Courier New", monospace';
-    ctx.globalAlpha = clamp((msgUntil - now) / 600, 0, 1);
-    ctx.fillStyle = '#9fe8d0'; ctx.shadowColor = 'rgba(159,232,208,0.8)'; ctx.shadowBlur = 10;
-    ctx.fillText(msgText, VW / 2, VH * 0.32);
-  }
-  ctx.restore();
-}
-
-function render(t, now) {
-  ctx.clearRect(0, 0, W, H);
-  if (!vr) { drawScene(t, 0); return; }
-  const r = video.videoWidth ? coverRect() : null;
-  for (let e = 0; e < 2; e++) {
-    ctx.save();
-    ctx.translate(e * VW, 0);
-    ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.clip();
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH);
-    if (r) {
-      if (HAS_FILTER) ctx.filter = FILTERS[mode];
-      ctx.drawImage(video, r.sx, r.sy, r.sw, r.sh, 0, 0, VW, VH);
-      if (HAS_FILTER) ctx.filter = 'none';
+function render(t) {
+  const s0 = SRC();
+  if (!srcW(s0)) return;
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, s0); } catch (e) { return; }
+  const r = coverRect();
+  gl.uniform4f(U.uCrop, r.sx / r.vw, r.sy / r.vh, r.sw / r.vw, r.sh / r.vh);
+  gl.uniform1f(U.uTime, t % 1000);
+  gl.uniform1f(U.uMode, mode);
+  gl.uniform1f(U.uPresence, presence);
+  gl.uniform1f(U.uGlitch, glitch);
+  gl.uniform1f(U.uVR, vr ? 1 : 0);
+  const cw = fx.width, ch = fx.height;
+  if (!vr) {
+    gl.viewport(0, 0, cw, ch);
+    gl.uniform2f(U.uRes, cw, ch);
+    fillUniforms(0, t);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  } else {
+    const hw = Math.floor(cw / 2);
+    gl.uniform2f(U.uRes, hw, ch);
+    for (let e = 0; e < 2; e++) {
+      gl.viewport(e * hw, 0, hw, ch);
+      fillUniforms(e === 0 ? 1 : -1, t);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
-    drawScene(t, e === 0 ? 1 : -1);
-    eyeHud(now);
-    const lens = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.32, VW / 2, VH / 2, Math.max(VW, VH) * 0.62);
-    lens.addColorStop(0, 'rgba(0,0,0,0)'); lens.addColorStop(1, 'rgba(0,0,0,1)');
-    ctx.fillStyle = lens; ctx.fillRect(0, 0, VW, VH);
-    ctx.restore();
   }
-  ctx.fillStyle = '#000'; ctx.fillRect(VW - 1.5, 0, 3, H);
 }
 
 /* HUD */
 const bars = [...document.querySelectorAll('#bars span')];
-let emf = 0;
+const vrCounts = document.querySelectorAll('.eye .n');
+let emf = 0, lastCount = -1;
 function hud(t) {
   const e = Math.floor(t - startTime);
   const p = n => String(n).padStart(2, '0');
   $('#clock').textContent = `${p(e / 3600 | 0)}:${p((e / 60 | 0) % 60)}:${p(e % 60)}`;
-  const visible = ghosts.filter(g => g.alpha > 0.15);
-  $('#count').textContent = visible.length;
-  const strongest = ghosts.reduce((m, g) => Math.max(m, g.alpha), 0);
-  const target = clamp(darkFrac * 1.4 + strongest * 3.6 + Math.random() * 0.6, 0, 5);
+  const n = ghosts.filter(g => g.alpha > 0.15).length;
+  if (n !== lastCount) { lastCount = n; $('#count').textContent = n; vrCounts.forEach(x => x.textContent = n); }
+  const target = clamp(darkFrac * 1.4 + presence * 3.6 + Math.random() * 0.6, 0, 5);
   emf += (target - emf) * 0.15;
-  bars.forEach((b, i) => {
-    b.className = emf > i + 0.3 ? 'on' + (i >= 4 ? ' h' : i >= 2 ? ' w' : '') : '';
-  });
-  if (!hintGone && visible.length) { hintGone = true; $('#hint').style.opacity = 0; }
-  if (drone) drone.gain.gain.setTargetAtTime(soundOn ? 0.015 + strongest * 0.05 : 0, audio.currentTime, 0.3);
+  bars.forEach((b, i) => { b.className = emf > i + 0.3 ? 'on' + (i >= 4 ? ' h' : i >= 2 ? ' w' : '') : ''; });
+  if (!hintGone && n) { hintGone = true; $('#hint').style.opacity = 0; }
+  if (drone) drone.gain.gain.setTargetAtTime(soundOn ? 0.015 + presence * 0.05 : 0, audio.currentTime, 0.3);
 }
 function setDate() {
   const d = new Date();
@@ -821,7 +689,7 @@ function loop(now) {
   lastT = t;
   if (now - lastAnalyze > 90) { analyze(); lastAnalyze = now; }
   update(dt, t);
-  render(t, now);
+  render(t);
   hud(t);
   requestAnimationFrame(loop);
 }
@@ -870,9 +738,18 @@ async function openCamera() {
   stage.classList.toggle('mirror', facing === 'user' && !vr);
 }
 
+function beginLoop() {
+  $('#intro').hidden = true;
+  resize(); setDate(); setInterval(setDate, 30000);
+  startTime = performance.now() / 1000;
+  if (!running) { running = true; requestAnimationFrame(loop); }
+}
+
 async function start() {
   const err = $('#err');
   err.hidden = true;
+  try { if (!prog && !initGL()) throw new Error('sem WebGL'); }
+  catch (e) { err.textContent = 'Este navegador não conseguiu ativar os gráficos 3D (WebGL). Tente pelo Chrome atualizado.'; err.hidden = false; return; }
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     err.textContent = 'A câmera só funciona com o site aberto por HTTPS (ou localhost).';
     err.hidden = false; return;
@@ -887,10 +764,7 @@ async function start() {
   }
   initAudio();
   try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch (e) {}
-  $('#intro').hidden = true;
-  resize(); setDate(); setInterval(setDate, 30000);
-  startTime = performance.now() / 1000;
-  if (!running) { running = true; requestAnimationFrame(loop); }
+  beginLoop();
 }
 $('#go').addEventListener('click', start);
 
@@ -938,9 +812,8 @@ addEventListener('keydown', e => { if (e.key === 'Escape') exitVR(); });
 
 /* Controles */
 document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => {
-  mode = b.dataset.mode;
+  mode = +b.dataset.mode;
   document.querySelectorAll('.modes button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  video.className = mode === 'normal' ? '' : mode;
 }));
 document.querySelectorAll('.cast button').forEach(b => b.addEventListener('click', () => {
   const ty = b.dataset.type;
@@ -964,25 +837,21 @@ $('#summon').addEventListener('click', () => spawn(true));
 /* Foto */
 let lastBlob = null, lastUrl = null;
 $('#shot').addEventListener('click', () => {
-  if (!video.videoWidth) return;
+  if (!srcW(SRC())) return;
+  render(performance.now() / 1000);
   const c = document.createElement('canvas');
   c.width = fx.width; c.height = fx.height;
   const x = c.getContext('2d');
   x.save();
   if (facing === 'user') { x.translate(c.width, 0); x.scale(-1, 1); }
-  if ('filter' in x) x.filter = FILTERS[mode];
-  const r = coverRect();
-  x.drawImage(video, r.sx, r.sy, r.sw, r.sh, 0, 0, c.width, c.height);
-  x.filter = 'none';
   x.drawImage(fx, 0, 0);
   x.restore();
-  const v = x.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.3, c.width / 2, c.height / 2, Math.max(c.width, c.height) * 0.75);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.7)');
-  x.fillStyle = v; x.fillRect(0, 0, c.width, c.height);
+  const k = c.width / W;
+  x.font = `${13 * k}px "IBM Plex Mono", monospace`;
+  x.fillStyle = 'rgba(255,59,59,0.95)';
+  x.beginPath(); x.arc(20 * k, 26 * k, 5 * k, 0, Math.PI * 2); x.fill();
   x.fillStyle = 'rgba(255,255,255,0.85)';
-  x.font = `${14 * dpr}px "IBM Plex Mono", monospace`;
-  x.fillText('● REC  ' + $('#date').textContent, 16 * dpr, 30 * dpr);
-  x.fillText('Caçador de Vultos', 16 * dpr, c.height - 20 * dpr);
+  x.fillText('REC  ' + $('#date').textContent, 32 * k, 30 * k);
 
   const f = $('#flash'); f.style.transition = 'none'; f.style.opacity = 0.9;
   requestAnimationFrame(() => { f.style.transition = 'opacity .35s'; f.style.opacity = 0; });
@@ -998,13 +867,14 @@ $('#shot').addEventListener('click', () => {
     try { canShare = !!(navigator.canShare && navigator.canShare({ files: [new File([b], 'vulto.jpg', { type: 'image/jpeg' })] })); } catch (e) {}
     $('#share').hidden = !canShare;
     $('#preview').hidden = false;
-  }, 'image/jpeg', 0.9);
+  }, 'image/jpeg', 0.92);
 });
 $('#share').addEventListener('click', async () => {
   try { await navigator.share({ files: [new File([lastBlob], 'vulto.jpg', { type: 'image/jpeg' })], title: 'Caçador de Vultos' }); } catch (e) {}
 });
 $('#close').addEventListener('click', () => { $('#preview').hidden = true; });
 
+window.__dbg = { initGL, beginLoop, spawn, ghosts, enabled, get VW() { return VW; }, get VH() { return VH; }, set vr(v) { vr = v; stage.classList.toggle('vr', v); resize(); } };
 resize();
 })();
 </script>
